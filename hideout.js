@@ -11,7 +11,7 @@ const DYES = { knight: 0xb8402e, warden: 0x5f86a0, huntress: 0xc98a3c };
 /** Each hero's tent along the west wall. */
 export const CORNERS = { knight: 4.75, warden: 7.05, huntress: 9.35 };
 /** Kills needed before a trophy goes on the wall. */
-export const TROPHIES = { hollow: 25, hound: 12, archer: 12, widow: 12, guard: 6, serpent: 4, necro: 4, drake: 2, colossus: 1 };
+export const TROPHIES = { hollow: 25, hound: 12, archer: 12, widow: 12, guard: 6, serpent: 4, necro: 4, drake: 2, cavalier: 1, weaver: 1, abbot: 1, ashmother: 1, colossus: 1 };
 const trophies = {}, hoard = [], HOARD_STEPS = [25, 80, 180, 360, 700];
 
 function weave(draw, w, h) {
@@ -119,11 +119,13 @@ function build(tier) {
   tier('hearth', 5, (add, fire) => { for (const x of [-7.6, 7.4]) { add('statue', x, 0, x < 0 ? 10.1 : 10.2, 0.8, x < 0 ? 2.6 : 3.6); fire(x + 0.6, 0.12, 9.6, { size: 0.3, power: 10 }); } });
 }
 
+/** The other bosses hang in a row either side of the arch. */
+const KINGS = { cavalier: [-4.45, 2.6], weaver: [-6.75, 2.6], abbot: [-2.55, 3.35], ashmother: [2.55, 3.35] };
 /** Trophies hang between the gate and the forge; the Colossus's head goes over the gate. */
 function hang() {
   addFire(5.6, 2.6, -9.6, { size: 0, power: 26, range: 5.5 }); lantern(7.55, 2.35, -10.2); lantern(3.75, 2.35, -10.2);
   Object.keys(TROPHIES).forEach((kind, i) => {
-    const m = prop(`t_${kind}`); if (kind === 'colossus') { m.position.set(0, 4.25, -10.35); m.scale.setScalar(1.15); } else { m.position.set(4.3 + (i % 4) * 0.92, 2.72 - Math.floor(i / 4) * 0.98, -10.72); m.scale.setScalar(1.08); }
+    const m = prop(`t_${kind}`); if (kind === 'colossus') { m.position.set(0, 4.25, -10.35); m.scale.setScalar(1.15); } else if (KINGS[kind]) { m.position.set(...KINGS[kind], -10.7); m.scale.setScalar(1.35); } else { m.position.set(4.3 + (i % 4) * 0.92, 2.72 - Math.floor(i / 4) * 0.98, -10.72); m.scale.setScalar(1.08); }
     m.visible = false; areaGroup().add(m); trophies[kind] = m;
   });
   const spots = [[-10.3, 2.6, 0.9], [-11.9, -0.7, 1.15], [-9.9, -0.4, 1.0], [-12.0, 2.9, 1.2], [-9.2, 1.9, 1.35]];

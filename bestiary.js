@@ -1,6 +1,8 @@
+import { BOSSES } from './bosses.js';
+
 // Everything that makes each monster different. Times are seconds into the clip.
 // `wind` slows the clip until that point so the blow can be read; `end` hands control back.
-// Event kinds: lunge, arc, circle, spit, erupt, plus the ones in brains.js. `warn` paints the floor when the attack begins.
+// Event kinds: lunge, arc, circle, spit, erupt, plus the ones in brains.js and bosscraft.js. `warn` paints the floor when the attack begins.
 export const MONSTERS = {
   hollow: {
     feel: 'bone',
@@ -55,7 +57,7 @@ export const MONSTERS = {
   },
   bomber: {
     feel: 'flesh',
-    name: 'Blightbelly', hp: 48, radius: 0.48, height: 1.7, scale: 0.98, poise: 14, speed: 5.0, turn: 7, moves: 'human', skin: 'worn', entry: 'claw', xp: 10, volatile: true, linger: 0.8,
+    name: 'Blightbelly', hp: 48, radius: 0.48, height: 1.7, scale: 0.98, poise: 14, speed: 5.0, turn: 7, moves: 'human', skin: 'worn', entry: 'claw', xp: 10, volatile: { reach: 2.3, damage: 24 }, linger: 0.8,
     clips: { idle: 'm_idle', walk: 'm_scramble', run: 'm_scramble', hit: 'hit', death: 'm_drop', rise: 'm_rise' }, deathRate: 2.2, runRate: 1.35, preferred: 0.8, sound: 'splat', orb: 0.12,
     attacks: [{ id: 'burst', clip: 'm_rage', from: 0, wind: [0.72, 0.85], end: 1.2, range: [0, 1.7], cool: 1, weight: 1, ranged: true,
       events: [{ at: 0.01, kind: 'ring', reach: 2.5, until: 0.8 }, { at: 0.02, kind: 'sound', name: 'fuse' }, { at: 0.72, kind: 'detonate' }] }],
@@ -108,25 +110,41 @@ export const MONSTERS = {
         events: [{ at: 0.1, kind: 'sound', name: 'wings' }, { at: 0.7, kind: 'sound', name: 'wings' }, { at: 1.22, kind: 'clip', clip: 'idle' }, { at: 1.22, kind: 'land', reach: 2.6, damage: 28 }] },
     ],
   },
-  colossus: {
-    feel: 'stone',
-    name: 'The Crypt Colossus', boss: true, hp: 3000, radius: 0.95, height: 3.0, scale: 1.75, poise: 260, speed: 2.05, turn: 3, moves: 'human', skin: 'rock', entry: 'quake', xp: 420,
-    clips: { idle: 'm_brute', walk: 'm_stomp', run: 'm_stomp', hit: 'hit', death: 'm_crumble', rise: 'm_yell' }, extra: ['m_dizzy'], runRate: 1.0, preferred: 2.3, stomp: 0.71, sound: 'stone', orb: 1,
-    phases: [0.68, 0.34],
-    awaken: { id: 'awaken', clip: 'm_yell', from: 0.5, wind: [0, 1], end: 2.6, range: [0, 99], cool: 0.4, weight: 0, events: [{ at: 1.35, kind: 'summon' }] },
+  crow: {
+    feel: 'flesh', name: 'Gallows Vulture', hp: 52, radius: 0.5, height: 2.1, scale: 1.25, poise: 12, speed: 4.6, turn: 6, moves: 'crow', skin: 'worn', entry: 'swoop', xp: 12, airborne: true,
+    clips: { idle: 'flap', walk: 'flap', run: 'flap', hit: 'hop', death: 'death', rise: 'glide' }, extra: ['takeoff'], deathRate: 1.3, runRate: 1.2, preferred: 4.6, kite: true, sound: 'caw', orb: 0.15,
     attacks: [
-      { id: 'backhand', clip: 'm_claw', from: 0, wind: [0.48, 0.66], end: 1.4, range: [0, 3.4], cool: 0.6, weight: 4, chain: { to: 'quake', phase: 1, reach: 4.5, odds: 0.55 }, warn: { arc: 2.7, reach: 3.5, at: 0.6 },
-        events: [{ at: 0.5, kind: 'lunge', speed: 4.5 }, { at: 0.6, kind: 'arc', damage: 28, reach: 3.5, arc: 2.7, knock: 8, heavy: true }] },
-      { id: 'quake', clip: 'm_pound', from: 0, wind: [0.42, 0.55], end: 1.25, range: [0, 5], cool: 1.2, weight: 3, chain: { to: 'backhand', phase: 2, reach: 3.2, odds: 0.5 }, warn: { circle: 2.2, ahead: 1.7, at: 0.68 },
-        events: [{ at: 0.68, kind: 'circle', damage: 38, reach: 2.2, ahead: 1.7, knock: 9, heavy: true, quake: 0.3, ring: 8.5, ringDamage: 18, crack: 5.4 }] },
-      { id: 'charge', clip: 'm_stomp', from: 0, wind: [0.8, 0.85], end: 2.35, range: [4, 14], cool: 1.6, weight: 4, ranged: true, charge: { from: 0.8, to: 2.1, speed: 11.5, damage: 40, daze: 2.8 },
-        events: [{ at: 0.04, kind: 'takeAim', until: 0.8, width: 2.3, length: 14, sound: 'growl' }] },
-      { id: 'graveburst', clip: 'm_burst', from: 0.3, wind: [0, 1], end: 2.5, range: [2.4, 14], cool: 2.2, weight: 3, ranged: true,
-        events: [{ at: 0.72, kind: 'erupt', count: 4, spread: 2.6, damage: 24 }, { at: 1.35, kind: 'erupt', count: 2, spread: 1.4, damage: 24 }, { at: 1.95, kind: 'erupt', count: 3, spread: 1.8, damage: 24, quake: 0.12 }] },
-      { id: 'wheel', clip: 'm_burst', from: 0.3, wind: [0, 1], end: 2.3, range: [0, 14], cool: 2.4, weight: 4, phase: 1, ranged: true,
-        events: [{ at: 0.6, kind: 'spokes', arms: 4, steps: 5, damage: 26, toward: true, curl: 0.09 }] },
+      { id: 'swoop', clip: 'glide', from: 0, wind: [0.3, 0.5], end: 1.9, range: [2, 8], cool: 1.5, weight: 4, ranged: true, jump: { from: 0.3, to: 0.95, at: 0.95 }, warn: { circle: 1.3, at: 0.95 },
+        events: [{ at: 0.01, kind: 'sound', name: 'caw' }, { at: 0.34, kind: 'clip', clip: 'land', from: 0.55 }, { at: 0.95, kind: 'circle', damage: 15, reach: 1.3, knock: 4 }, { at: 1.35, kind: 'clip', clip: 'takeoff', from: 0.3, rate: 1.3 }] },
+      { id: 'peck', clip: 'hop', from: 0, wind: [0.2, 0.5], end: 0.8, range: [0, 2], cool: 0.8, weight: 3, warn: { arc: 1.1, reach: 1.8, at: 0.32 }, events: [{ at: 0.32, kind: 'arc', damage: 10, reach: 1.8, arc: 1.1, knock: 2 }] },
     ],
   },
+  digger: {
+    feel: 'bone', name: 'Gravedigger', hp: 135, radius: 0.5, height: 2.05, scale: 1.1, poise: 46, speed: 2.5, turn: 5, moves: 'human', skin: 'worn', entry: 'claw', xp: 19, tint: 0xc9a26a,
+    clips: { idle: 'm_brute', walk: 'm_stomp', run: 'm_stomp', hit: 'hit', death: 'm_fall', rise: 'm_rise' }, runRate: 1.15, preferred: 1.9, sound: 'bone', orb: 0.3,
+    attacks: [
+      { id: 'sweep', clip: 'combo', from: 0, wind: [0.16, 0.3], end: 0.7, range: [0, 2.7], cool: 0.9, weight: 4, warn: { arc: 2.6, reach: 2.6, at: 0.25 }, events: [{ at: 0.16, kind: 'lunge', speed: 5 }, { at: 0.25, kind: 'arc', damage: 17, reach: 2.6, arc: 2.6, knock: 5 }] },
+      { id: 'bury', clip: 'm_pound', from: 0, wind: [0.42, 0.6], end: 1.3, range: [0, 3], cool: 1.5, weight: 3, warn: { circle: 1.5, ahead: 1.5, at: 0.68 }, events: [{ at: 0.68, kind: 'circle', damage: 25, reach: 1.5, ahead: 1.5, knock: 7, heavy: true, quake: 0.08 }] },
+      { id: 'grave', clip: 'm_burst', from: 0.4, wind: [0, 1], end: 1.8, range: [3.2, 9], cool: 2.6, weight: 2, ranged: true, events: [{ at: 0.72, kind: 'erupt', count: 2, spread: 1.6, damage: 17 }] },
+    ],
+  },
+  maw: {
+    feel: 'flesh', name: 'Drowned Maw', hp: 88, radius: 0.5, height: 1.0, scale: 0.62, lift: 0.26, body: [0.8], poise: 22, speed: 4.4, turn: 5, moves: 'maw', skin: 'worn', entry: 'surface', xp: 17, tint: 0x46c8ff,
+    clips: { idle: 'idle', walk: 'swim', run: 'swim', hit: 'hit', death: 'death', rise: 'swim' }, deathRate: 1.8, runRate: 1.5, preferred: 2.2, sound: 'splash', orb: 0.2,
+    attacks: [
+      { id: 'bite', clip: 'bite', from: 0, wind: [0.34, 0.7], end: 1.0, range: [0, 2.8], cool: 0.8, weight: 4, warn: { arc: 1.0, reach: 2.7, at: 0.5 }, events: [{ at: 0.34, kind: 'lunge', speed: 8 }, { at: 0.5, kind: 'arc', damage: 17, reach: 2.7, arc: 1.0, knock: 3 }, { at: 0.52, kind: 'sound', name: 'snap' }] },
+      { id: 'breach', clip: 'swim', from: 0, wind: [0, 1], end: 2.7, range: [3, 10], cool: 2.0, weight: 4, ranged: true, stalk: { from: 0.05, lock: 1.15, at: 1.6, height: -1.5, speed: 4.6, radius: 1.35 }, events: [{ at: 0.05, kind: 'sound', name: 'splash' }, { at: 1.5, kind: 'clip', clip: 'bite', from: 0.7 }, { at: 1.6, kind: 'surge', damage: 21, reach: 1.35 }] },
+    ],
+  },
+  wretch: {
+    feel: 'flesh', name: 'Cinder Wretch', hp: 64, radius: 0.42, height: 1.7, scale: 1.05, poise: 14, speed: 5.4, turn: 8, moves: 'human', skin: 'worn', entry: 'claw', xp: 14, tint: 0xff6a14, burns: 0.055, volatile: { reach: 1.7, damage: 15 }, linger: 0.8,
+    clips: { idle: 'm_idle', walk: 'm_scramble', run: 'm_scramble', hit: 'hit', death: 'm_drop', rise: 'm_rise' }, deathRate: 2.2, runRate: 1.4, preferred: 1.3, sound: 'burst', orb: 0.16,
+    attacks: [
+      { id: 'rake', clip: 'm_claw', from: 0.2, wind: [0.5, 0.75], end: 1.1, range: [0, 2.2], cool: 0.5, weight: 3, warn: { arc: 1.9, reach: 2.0, at: 0.6 }, events: [{ at: 0.5, kind: 'lunge', speed: 7 }, { at: 0.6, kind: 'arc', damage: 14, reach: 2.0, arc: 1.9, knock: 3 }] },
+      { id: 'leap', clip: 'm_leap', from: 0.3, wind: [0.54, 0.75], end: 1.8, range: [3, 7], cool: 1.4, weight: 3, jump: { from: 0.58, to: 1.24, at: 1.28 }, warn: { circle: 1.3, at: 1.28 }, events: [{ at: 1.28, kind: 'circle', damage: 18, reach: 1.3, knock: 5, heavy: true, quake: 0.04 }, { at: 1.29, kind: 'ember' }] },
+    ],
+  },
+  ...BOSSES,
 };
 /** How many of each can be on the field at once. */
-export const POOL = { hollow: 6, widow: 3, archer: 3, guard: 2, bomber: 4, necro: 1, hound: 4, serpent: 2, drake: 1, colossus: 1 };
+export const POOL = { hollow: 6, widow: 4, archer: 3, guard: 2, bomber: 4, necro: 1, hound: 4, serpent: 2, drake: 1, crow: 4, digger: 3, maw: 4, wretch: 5, cavalier: 1, weaver: 1, abbot: 1, ashmother: 1, colossus: 1 };

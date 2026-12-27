@@ -7,13 +7,12 @@ import { Gate, Portal } from './fixtures.js';
 // The crypt: five areas that climb away from the camera (north, west, north...), joined by short passages.
 // Each area: centre, half sizes, where its chest and portal stand, and the gates that seal it.
 export const AREAS = [
-  { name: 'The Broken Gate', x: 0, z: -100, hw: 10, hd: 8, chest: [3.2, -1.5], start: [2.5, 5.2] },
-  { name: 'The Ossuary', x: 0, z: -124, hw: 11, hd: 10, chest: [3.5, 1], portal: [7.4, -6.6] },
-  { name: 'The Drowned Chapel', x: -28, z: -126, hw: 11, hd: 11, chest: [2.5, 2], portal: [7.6, -7.4] },
-  { name: 'The Ember Span', x: -28, z: -160, hw: 9, hd: 16.5, chest: [2, 0], portal: [6.2, -12.4] },
-  { name: 'The Colossus Throne', x: -28, z: -197, hw: 14, hd: 14, r: 14, chest: [2.5, 3], portal: [-3.6, 2.2] },
+  { name: 'The Broken Gate', x: 0, z: -100, hw: 10, hd: 8, chest: [3.2, -1.5], start: [2.5, 5.2], portal: [-4.2, -4.9], altar: [0.6, -1.2] },
+  { name: 'The Ossuary', x: 0, z: -124, hw: 11, hd: 10, chest: [3.5, 1], portal: [7.4, -6.6], start: [0, 8], altar: [1.4, 5] },
+  { name: 'The Drowned Chapel', x: -28, z: -126, hw: 11, hd: 11, chest: [2.5, 2], portal: [7.6, -7.4], start: [8.8, 0], altar: [-1, 0] },
+  { name: 'The Ember Span', x: -28, z: -160, hw: 9, hd: 16.5, chest: [2, 0], portal: [6.2, -12.4], start: [0, 14.4], altar: [-1.4, 0.4] },
+  { name: 'The Colossus Throne', x: -28, z: -197, hw: 14, hd: 14, r: 14, chest: [2.5, 3], portal: [-3.6, 2.2], start: [0, 11.8], altar: [0, -1] },
 ];
-export const CRYPT_START = { x: 2.5, z: -94.8 };
 const PASSAGE = 2, movers = [];
 let time = 0, water = null, lavaTime = null;
 
@@ -79,6 +78,7 @@ function brokenGate(a) {
   brazier(a.x - 7.4, a.z + 4.6); brazier(a.x + 7.6, a.z - 5.2, 0.95); posts(a.x, a.z - a.hd - 0.1, true);
   pile(a.x - 4.2, a.z - 0.6, 18, 1.4); pile(a.x + 5.8, a.z + 2.2, 14, 1.3); pile(a.x + 8.2, a.z + 6, 12, 1.4); pile(a.x - 1.5, a.z - 6.8, 9, 1);
   put('bones', a.x + 1.8, 0, a.z - 3.4, 1.3, 1.3, 1.3); put('bones', a.x - 6.4, 0, a.z + 1.4, 1.2, 1.2, 1.2, 2); skulls(a.x + 8.6, a.z - 1.2, 3, 0.8);
+  Portal.ring(a.x + a.portal[0], a.z + a.portal[1], 0.785);
   urns([[a.x - 8.8, a.z + 0.4, 1.2], [a.x - 8.2, a.z - 0.4, 0.9], [a.x + 9, a.z - 6.8, 1.3]]);
   passage(a.x - PASSAGE, a.x + PASSAGE, -114, -108, true);
   a.gates = [null, new Gate(a.x, a.z - a.hd - 0.1, true)]; endArea();

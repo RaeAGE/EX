@@ -74,25 +74,25 @@ export const SPECIAL = {
   lash(m, e) { shockwave(m.position.x, m.position.z, e.reach, e.damage * m.power, m); playSound('heavy'); },
   /** One lick of a drake's breath. */
   flame(m, e) {
-    const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw), x = m.position.x + sin * 1.5, z = m.position.z + cos * 1.5;
+    const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw), out = e.from || 1.5, x = m.position.x + sin * out, z = m.position.z + cos * out;
     m.turn(Math.atan2(vitals.position.x - m.position.x, vitals.position.z - m.position.z), 0.1, 0.9);
-    for (let i = 0; i < 4; i++) flameJet(x, 0.75, z, sin, cos, e.reach);
+    for (let i = 0; i < 4; i++) flameJet(x, e.y || 0.75, z, sin, cos, e.reach);
     const dx = vitals.position.x - x, dz = vitals.position.z - z, d = Math.hypot(dx, dz), gap = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - m.yaw), Math.cos(Math.atan2(dx, dz) - m.yaw)));
     if (d < e.reach && gap < e.arc / 2) hurtHero(e.damage * m.power, x, z, { knock: 1.4 });
     if (e.first) playSound('breath');
   },
-  land(m, e) { blast(m.position.x, m.position.z, e.reach, e.damage * m.power, 0); venomPool(m.position.x + Math.sin(m.yaw) * 1.6, m.position.z + Math.cos(m.yaw) * 1.6, true); },
+  land(m, e) { blast(m.position.x, m.position.z, e.reach, e.damage * m.power, 0); if (m.def.boss) { shakeCamera(0.4); crackFloor(m.position.x, m.position.z, 6, m.def.tint); } for (let i = 0; i < (e.pools || 1); i++) { const a = m.yaw + i * 2.09; venomPool(m.position.x + Math.sin(a) * e.reach * 0.62, m.position.z + Math.cos(a) * e.reach * 0.62, true); } },
   /** Lines of grave-fire that march outward like the spokes of a wheel. */
   spokes(m, e) {
     const turn = e.toward ? Math.atan2(vitals.position.x - m.position.x, vitals.position.z - m.position.z) : Math.random() * 6.28;
     for (let k = 0; k < e.arms; k++) for (let i = 0; i < e.steps; i++) {
-      const a = turn + k / e.arms * 6.283 + i * (e.curl || 0), r = 2 + i * 1.75;
+      const a = turn + (e.fan ? (k - (e.arms - 1) / 2) * e.fan : k / e.arms * 6.283) + i * (e.curl || 0), r = 2 + i * 1.75;
       eruption(m.position.x + Math.sin(a) * r, m.position.z + Math.cos(a) * r, 0.95, e.damage * m.power, 0.75 + i * 0.17, m);
     }
     playSound('quake');
   },
   summon(m) {
-    const list = m.phase > 1 ? ['bomber', 'bomber', 'archer', 'hound'] : ['hollow', 'hound', 'hollow'];
+    const list = m.phase > 2 ? ['bomber', 'bomber', 'archer', 'hound'] : m.phase === 2 ? ['archer', 'hound', 'digger'] : ['hollow', 'hound', 'hollow'];
     list.forEach((kind, i) => { const a = m.yaw + 1.2 + i * 1.6; spot.set(m.position.x + Math.sin(a) * 4.5, 0, m.position.z + Math.cos(a) * 4.5); resolveCollisions(spot, 0.6); spawnFoe(kind, spot.x, spot.z, m.power, { health: 0.6 }); });
     shockwave(m.position.x, m.position.z, 8, 14 * m.power, m); shakeCamera(0.4); crackFloor(m.position.x, m.position.z, 8, 0x22ff88); sparks(m.position.x, 1.5, m.position.z, 30, 0x4dffa0, 8); playSound('roar');
   },

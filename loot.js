@@ -30,7 +30,7 @@ export function initLoot() {
   for (let i = 0; i < GEAR; i++) {
     const beam = new THREE.Mesh(tube, beamMaterial()), gem = new THREE.Mesh(token, new THREE.MeshStandardMaterial({ metalness: 0.6, roughness: 0.25, emissiveIntensity: 1.2 }));
     beam.visible = gem.visible = false; beam.renderOrder = 6; gem.castShadow = true; scene.add(beam, gem);
-    const g = { beam, gem, item: null }; g.prompt = { x: 0, z: 0, range: 1.5, on: false, label: () => (!g.item ? '' : pack.items.length >= packSize() ? `Pack full. Leave ${g.item.name}` : `Take ${g.item.name}`), use: () => take(g) };
+    const g = { beam, gem, item: null }; g.prompt = { x: 0, z: 0, range: 1.5, on: false, label: () => (!g.item ? '' : pack.items.length >= packSize() ? (worst(g.item) ? `Pack full. Swap ${worst(g.item).name} for ${g.item.name}` : `Pack full. Leave ${g.item.name}`) : `Take ${g.item.name}`), use: () => take(g) };
     interactables.push(g.prompt); gear.push(g);
   }
 }
@@ -52,21 +52,25 @@ export function dropGear(x, z, item) {
   playSound(item.rarity > 1 ? 'epic' : 'drop');
 }
 /** What an ordinary foe leaves. Lean on purpose: chests, elites and the boss are where gear comes from. */
-export function dropFrom(foe, depth, areaIndex) {
+export function dropFrom(foe, depth, { favour = '', luck = 0, bags = 1 } = {}) {
   const { x, z } = foe.position, elite = !!foe.trait, big = foe.def.mini;
   if (Math.random() < foe.def.orb) dropLife(x, z, big ? 3 : 1);
   if (foe.minion) return;
   const bag = { iron: 0, stone: 0, ember: 0 };
   if (Math.random() < 0.28) bag.iron = 1; if (Math.random() < 0.22) bag.stone = 1; if (Math.random() < 0.03 + depth * 0.006) bag.ember = 1;
   if (elite) { bag.iron += 2; bag.stone += 2; if (Math.random() < 0.35) bag.ember++; } if (big) { bag.iron += 5; bag.stone += 5; bag.ember += 2; }
+  for (const k in bag) bag[k] *= bags;
   dropMaterials(x, z, bag);
-  if (Math.random() < (big ? 1 : elite ? 0.22 : 0.022)) dropGear(x, z, forgeItem(depth, rollRarity((elite ? 1 : 0) + (big ? 2.5 : 0) + areaIndex * 0.25 + depth * 0.25)));
+  if (Math.random() < (big ? 1 : elite ? 0.22 : 0.022)) dropGear(x, z, forgeItem(depth, rollRarity((elite ? 1 : 0) + (big ? 2.5 : 0) + luck + depth * 0.25), { favour }));
 }
 
+/** What a full pack would give up for this find: its poorest piece, if that is no better. */
+function worst(item) { const w = pack.items.reduce((a, b) => (b.rarity < a.rarity ? b : a), pack.items[0]); return w && w.rarity <= item.rarity ? w : null; }
 function clear(g) { g.item = null; g.gem.visible = g.beam.visible = g.prompt.on = false; }
 function take(g) {
-  if (!g.item || pack.items.length >= packSize()) { playSound('deny'); return; }
-  pack.items.push(g.item); showToast(g.item.name, RARITY[g.item.rarity].color); sparks(g.prompt.x, 0.8, g.prompt.z, 16, RARITY[g.item.rarity].hex, 4); playSound('take'); clear(g);
+  if (!g.item) return; const full = pack.items.length >= packSize(), out = full ? worst(g.item) : null; if (full && !out) { playSound('deny'); return; }
+  if (out) pack.items.splice(pack.items.indexOf(out), 1);
+  pack.items.push(g.item); showToast(g.item.name, RARITY[g.item.rarity].color); sparks(g.prompt.x, 0.8, g.prompt.z, 16, RARITY[g.item.rarity].hex, 4); playSound('take'); clear(g); if (out) dropGear(g.prompt.x, g.prompt.z, out);
 }
 export function clearLoot() { for (const o of orbs) o.mesh.visible = false; for (const g of gear) clear(g); }
 

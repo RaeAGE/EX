@@ -6,6 +6,7 @@ import { initTrails, updateTrails, traceBlades } from './trail.js';
 import { loadKit, cullAreas } from './kit.js';
 import { buildRefuge, updateRefuge } from './refuge.js';
 import { buildCrypt, updateCrypt } from './crypt.js';
+import { buildLayouts } from './layouts.js';
 import { loadHeroes } from './heroes.js';
 import { initSelect, openSelect, updateSelect, isSelecting } from './select.js';
 import { updatePlayer, player } from './player.js';
@@ -16,7 +17,7 @@ import { initHazards, updateHazards } from './hazards.js';
 import { loadMonsters, updateMonsters } from './monsters.js';
 import { initAbilities, updateAbilities } from './abilities.js';
 import { initLoot, updateLoot } from './loot.js';
-import { initRun, updateRun, run } from './run.js';
+import { initRun, updateRun, run, duel } from './run.js';
 import { initGame, updateGame, openStation, enterRefuge, pause } from './game.js';
 import { isPanelOpen, isStation, openPanel, updatePanel } from './panels.js';
 import { updateFx } from './uifx.js';
@@ -56,6 +57,14 @@ function guardFrameRate(raw) {
   if (slowTime > 2) { slowTime = 0; warmup = 1; lowerResolution(); }
 }
 
+/** What the camera follows: the hero, leaning toward the boss so both stay on screen. */
+const frameAt = new THREE.Vector3(), lean = new THREE.Vector3();
+function framed(dt) {
+  const foe = duel.foe, k = 1 - Math.exp(-2.6 * dt); let x = 0, z = 0;
+  if (foe && foe.active) { x = (foe.position.x - player.position.x) * 0.5; z = (foe.position.z - player.position.z) * 0.5; const d = Math.hypot(x, z); if (d > 4.2) { x *= 4.2 / d; z *= 4.2 / d; } }
+  lean.x += (x - lean.x) * k; lean.z += (z - lean.z) * k; return frameAt.copy(player.position).add(lean);
+}
+
 function play(dt) {
   if (isPanelOpen()) { // menus stop the fight, but home goes on around them
     updatePanel(dt); updateHud(0, vitals, foes); if (run.active) return 0;
@@ -73,7 +82,7 @@ function play(dt) {
   updateCombat(slowed);
   if (run.active) updateCrypt(slowed, player.position.x, player.position.z); else updateRefuge(slowed);
   updatePet(slowed, !run.active); updateYard(slowed, !run.active);
-  updateCamera(dt, player.position, player.velocity);
+  updateCamera(dt, framed(dt), player.velocity);
   updateHud(dt, vitals, foes); updateManaHud(mana, SPELLS); updateTips(dt);
   updateGame(dt);
   return slowed;
@@ -109,7 +118,7 @@ async function start() {
   initHazards();
   const [heroes] = await Promise.all([loadHeroes(manager), loadMonsters(manager), loadKit(manager), loadPet(manager)]);
   buildRefuge(openStation);
-  buildCrypt();
+  buildCrypt(); buildLayouts();
   initAbilities(); initLoot(); initSpells();
   for (const h of heroes) scene.add(h.root);
   initGame(heroes);

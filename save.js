@@ -3,13 +3,13 @@ const KEY = 'ex.save', VERSION = 1;
 export const HERO_IDS = ['knight', 'warden', 'huntress'];
 export const MATERIALS = {
   iron: { name: 'Iron', color: '#a9b4c4' }, stone: { name: 'Gravestone', color: '#7f93b5' },
-  ember: { name: 'Ember', color: '#ff8a3a' }, heart: { name: 'Colossus Heart', color: '#4fe39a' },
+  ember: { name: 'Ember', color: '#ff8a3a' }, heart: { name: 'Dread Heart', color: '#4fe39a' },
 };
-export const MAX_LEVEL = 20, MAX_WEAPON = 10, MAX_DEPTH = 10, TIRED = 60;
+export const MAX_LEVEL = 20, MAX_WEAPON = 10, TIRED = 60;
 
 const freshHero = () => ({ level: 1, xp: 0, points: 0, skills: { might: 0, vigor: 0, cunning: 0, haste: 0 }, fatigue: 0, weapon: 0, gear: { weapon: null, armor: null, relic: null } });
 const fresh = () => ({
-  version: VERSION, active: 'knight', depth: 1, best: 1, runs: 0, extracted: 0, slain: 0, bossKills: 0, hauled: 0, kills: {}, trophies: [], tips: {},
+  version: VERSION, active: 'knight', stage: 0, tier: 1, stages: [0, 0, 0, 0, 0], luck: [0, 0, 0, 0, 0], runs: 0, extracted: 0, slain: 0, bossKills: 0, hauled: 0, kills: {}, trophies: [], tips: {},
   bag: { iron: 0, stone: 0, ember: 0, heart: 0 }, stash: [], base: { forge: 1, vault: 1, shrine: 1, hearth: 1 },
   heroes: Object.fromEntries(HERO_IDS.map((id) => [id, freshHero()])),
 });
@@ -23,7 +23,7 @@ function mend(have, want) {
   return have;
 }
 export function loadSave() {
-  try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.version === VERSION) save = mend(raw, fresh()); } catch { /* private browsing or a damaged save: start fresh */ }
+  try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.version === VERSION) { if (!raw.stages && raw.bossKills) raw.stages = [1, 1, 1, 1, 0]; save = mend(raw, fresh()); } } catch { /* private browsing or a damaged save: start fresh */ }
 }
 export function writeSave() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* storage full or blocked */ } }
 

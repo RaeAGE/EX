@@ -70,6 +70,8 @@ function emit(x, y, z, vx, vy, vz, life, size, grow, gravity, r, g, b) {
 }
 const spread = (n) => (Math.random() - 0.5) * n;
 
+/** The colours of a kind of fire: true for blue soul-fire, 'grave' for green, false for plain. */
+export const lookOf = (soul) => (soul === 'grave' ? GRAVE : soul ? SOUL : FIRE);
 /** Kicks up dust, thrown along dirX/dirZ. */
 export function dust(x, z, dirX, dirZ, amount) {
   for (let i = 0; i < amount; i++) {

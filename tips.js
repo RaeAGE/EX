@@ -9,6 +9,7 @@ const TIPS = {
   empty: () => 'That was your last flask. They refill every run, and the Soul Shrine at home gives you more.',
   spells: () => `Cast spells with ${press('spells')}. They use the orange mana bar, which refills by itself and faster when your bolts hit.`,
   mana: () => 'Not enough mana for that yet. Keep throwing bolts: every hit gives some back.',
+  bowl: () => 'Take the blue portal home to keep your loot, or light the bowl to wake the boss. Bosses hold powers found nowhere else.',
   close: () => 'Her staff is weak up close. Roll away and burn them from a distance.',
 };
 let left = 0;
@@ -17,4 +18,5 @@ export function tip(id) {
   if (left > 0 || save.tips[id]) return; save.tips[id] = 1; writeSave();
   el.textContent = TIPS[id](); el.classList.add('on'); left = 8;
 }
+export function hushTip() { left = 0; el.classList.remove('on'); }
 export function updateTips(dt) { if (left > 0 && (left -= dt) <= 0) el.classList.remove('on'); }

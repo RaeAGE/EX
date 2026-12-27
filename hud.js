@@ -13,7 +13,7 @@ for (let i = 0; i < 28; i++) {
   const el = document.createElement('span'); el.className = 'num'; el.style.opacity = 0; layer.append(el);
   numbers.push({ el, x: 0, y: 0, z: 0, age: 9, drift: 0, big: false });
 }
-for (let i = 0; i < 28; i++) {
+for (let i = 0; i < 60; i++) {
   const el = document.createElement('div'); el.className = 'foe-bar'; el.innerHTML = '<i></i>'; el.hidden = true; layer.append(el);
   bars.push({ el, inner: el.firstChild, shown: -1 });
 }
@@ -49,10 +49,10 @@ let toastTime = 0;
 export function showToast(text, color = '') { toastEl.textContent = text; toastEl.style.color = color; toastTime = 2.4; }
 
 /** Where you are, what you carry and how many flasks are left. Pass null outside a run. */
-export function setRunHud(run, areas, pack) {
+export function setRunHud(run, pack = null, place = '', tier = '') {
   runEl.hidden = !run; flaskBtn.hidden = !run; if (!run) return;
-  const pips = areas.map((a, i) => `<i class="${i < run.cleared ? 'done' : i === run.area && run.fighting ? 'now' : ''}${i === 4 ? ' last' : ''}"></i>`).join('');
-  runEl.innerHTML = `<div class="track">${pips}<span>Depth ${run.depth}</span></div><div class="carry">${Object.entries(pack.bag).filter(([, n]) => n).map(([k, n]) => `<span class="mat">${icon(k)}<b>${n}</b></span>`).join('')}${pack.items.length ? `<span class="mat">${icon('crown')}<b>${pack.items.length}</b></span>` : ''}</div><div class="flasks">${icon('flask').repeat(run.flasks)}<span>${run.flasks ? '' : 'No flasks'}</span></div>`;
+  const at = { walk: -1, waves: run.wave - 1, lull: 3, boss: 3, won: 4 }[run.phase], pips = [0, 1, 2, 3].map((i) => `<i class="${i < at ? 'done' : i === at && run.fighting ? 'now' : ''}${i === 3 ? ' last' : ''}"></i>`).join('');
+  runEl.innerHTML = `<div class="track">${pips}<span>${place} ${tier}</span></div><div class="carry">${Object.entries(pack.bag).filter(([, n]) => n).map(([k, n]) => `<span class="mat">${icon(k)}<b>${n}</b></span>`).join('')}${pack.items.length ? `<span class="mat">${icon('crown')}<b>${pack.items.length}</b></span>` : ''}</div><div class="flasks">${icon('flask').repeat(run.flasks)}<span>${run.flasks ? '' : 'No flasks'}</span></div>`;
   flaskBtn.dataset.n = run.flasks; flaskBtn.classList.toggle('out', !run.flasks);
 }
 const manaEl = $('mana'), spellEls = [...$('spells').children], spellBtns = [1, 2, 3].map((i) => $(`btn-spell${i}`)); let shownMana = -1, padKeys = null;
@@ -110,6 +110,6 @@ export function updateHud(dt, vitals, foes) {
     const tone = foe.trait ? TRAIT_BAR[foe.trait] : ''; if (b.tone !== tone) { b.tone = tone; b.inner.style.background = tone; b.el.classList.toggle('elite', !!tone); }
     if (b.shown !== part) { b.shown = part; b.inner.style.transform = `scaleX(${part})`; }
   }
-  if (boss !== shownBoss) { shownBoss = boss; bossEl.hidden = !boss; if (boss) { bossEl.children[0].textContent = boss.def.name; bossEl.classList.toggle('phased', !!boss.def.phases); } }
+  if (boss !== shownBoss) { shownBoss = boss; bossEl.hidden = !boss; if (boss) { bossEl.children[0].textContent = boss.def.name; const cuts = boss.def.phases || []; bossEl.style.setProperty('--cuts', cuts.length ? cuts.map((c) => `linear-gradient(90deg, transparent ${c * 100 - 0.4}%, #000 ${c * 100 - 0.4}% ${c * 100 + 0.4}%, transparent ${c * 100 + 0.4}%)`).join() : 'none'); bossEl.style.setProperty('--tint', `#${(boss.def.tint || 0x4fe39a).toString(16).padStart(6, '0')}`); } }
   if (boss) bossEl.children[1].firstElementChild.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp)})`;
 }

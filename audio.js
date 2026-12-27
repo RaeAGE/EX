@@ -33,7 +33,8 @@ export function unlockAudio() {
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Effects: a touch of stone room, then a limiter so a crowded fight never crackles.
     const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.release.value = 0.16; squash.connect(ctx.destination);
-    effects = ctx.createGain(); effects.gain.value = 0; effects.connect(squash); const small = room(0.9, 2.6), wetFx = ctx.createGain(); wetFx.gain.value = 0.16; effects.connect(small).connect(wetFx).connect(squash);
+    const rumble = ctx.createBiquadFilter(); rumble.type = 'lowshelf'; rumble.frequency.value = 130; rumble.gain.value = -7; rumble.connect(squash); // keeps thumps, without the boom that drowns a boss fight
+    effects = ctx.createGain(); effects.gain.value = 0; effects.connect(rumble); const small = room(0.9, 2.6), wetFx = ctx.createGain(); wetFx.gain.value = 0.16; effects.connect(small).connect(wetFx).connect(rumble);
     master = ctx.createGain(); master.gain.value = 0.42; master.connect(effects); // the synthesised sounds
     music = ctx.createGain(); music.gain.value = 0; music.connect(ctx.destination); dip = ctx.createGain(); dip.connect(music);
     echo = room(3, 3.2); const wet = ctx.createGain(); wet.gain.value = 0.7; echo.connect(wet).connect(dip);
@@ -123,13 +124,15 @@ const SOUNDS = {
 };
 // Older names, and the monsters' weapons.
 const ALIAS = { swing: 'swing_blade', heavy: 'swing_great', hit: 'on_bone', crunch: 'weight' }, BIG = { weight: 0.6, slam: 0.4, blast: 0.35, meteorhit: 0.25, roar: 0.35, parry: 0.5, quake: 0.4, fall: 0.3 };
-const last = {}, turn = {};
+const last = {}, turn = {}, crowd = {}; // crowd: how much of a sound is still ringing, so a wall of fire swells instead of shouting
+let clamor = 0, heard = 0;
 /** Plays a sound by name. Recordings never repeat the same take twice running; `loud` scales the volume. */
 export function playSound(name, loud = 1) {
   if (!ctx || ctx.state !== 'running') return; name = ALIAS[name] || name;
   const now = ctx.currentTime; if (now - (last[name] || -1) < 0.045) return;
   const takes = BANK[name]; if (!takes) { if (SOUNDS[name]) { last[name] = now; SOUNDS[name](); } return; }
-  if (!bank) return; last[name] = now;
+  if (!bank) return;
+  const ringing = (crowd[name] || 0) * Math.exp(-(now - (last[name] || 0)) / 0.6), around = clamor * Math.exp(-(now - heard) / 0.5); crowd[name] = ringing + 1; clamor = around + 1; heard = last[name] = now; loud /= (1 + ringing * 0.75) * (1 + Math.max(0, around - 3) * 0.1);
   let k = Math.floor(Math.random() * takes.length); if (k === turn[name]) k = (k + 1) % takes.length; turn[name] = k;
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bank; s.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = loud * (0.88 + Math.random() * 0.2);
   s.connect(g).connect(effects); s.start(now, takes[k][0] + shift, takes[k][1] + 0.02);

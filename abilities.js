@@ -4,12 +4,14 @@ import { foes, vitals, might, hooks, wound, woundCircle, hitStop } from './comba
 import { flourish, column } from './hazards.js';
 import { sparks, mote } from './effects.js';
 import { showBanner } from './hud.js';
+import { rideOut } from './bosscraft.js';
 import { playSound } from './audio.js';
 
 // The special powers carried by Epic and Legendary gear, and everything you see when they go off.
 const BOLTS = 6, KINKS = 9, SOULS = 6, BLADES = 3;
 const bolts = [], souls = [], blades = [], active = new Set(), v = new THREE.Vector3();
-let hits = 0, base = 30, time = 0, risen = false, bladeTick = 0, stepped = false;
+let hits = 0, base = 30, time = 0, risen = false, bladeTick = 0, stepped = false, rideAt = 0, tideAt = 0;
+const pyres = []; // the slain, about to burst: { x, z, wait }
 
 export function initAbilities() {
   for (let i = 0; i < BOLTS; i++) { // lightning: a jagged strip redrawn a few times as it fades
@@ -24,13 +26,13 @@ export function initAbilities() {
   for (let i = 0; i < SOULS; i++) { const mesh = new THREE.Mesh(soul, glow(0x8fe8ff)); mesh.visible = false; scene.add(mesh); souls.push({ mesh, age: 0, yaw: 0, target: null }); }
   const edge = new THREE.OctahedronGeometry(0.5); edge.scale(0.16, 0.05, 1.5);
   for (let i = 0; i < BLADES; i++) { const mesh = new THREE.Mesh(edge, glow(0x9fd8ff)); mesh.visible = false; scene.add(mesh); blades.push(mesh); }
-  hooks.onHit = onHit; hooks.onGuard = onGuard; hooks.onLethal = onLethal;
+  hooks.onHit = onHit; hooks.onGuard = onGuard; hooks.onLethal = onLethal; hooks.onHurt = onHurt;
 }
 
 /** Called when a run starts, with the powers the hero is wearing. `power` is a typical blow, to scale from. */
 export function setAbilities(set, power) {
   active.clear(); for (const a of set) active.add(a);
-  base = power; hits = 0; risen = false; stepped = false; might.lastStand = active.has('bulwark'); might.leech = active.has('leech') ? 0.04 : 0;
+  base = power; hits = 0; risen = false; stepped = false; rideAt = tideAt = 0; pyres.length = 0; might.lastStand = active.has('bulwark'); might.leech = active.has('leech') ? 0.04 : 0;
   for (const s of souls) s.mesh.visible = false; for (const b of blades) b.visible = active.has('blades'); for (const b of bolts) b.mesh.visible = false;
 }
 export const hasAbility = (id) => active.has(id);
@@ -63,7 +65,9 @@ function onHit(foe, amount, blow) {
     }
   }
   if (active.has('frost')) { foe.freeze(); sparks(foe.position.x, 1.1, foe.position.z, 4, 0x9fe8ff, 2.5); }
+  if (active.has('thread') && hits % 6 === 0) { flourish(foe.position.x, foe.position.z, 1.8, 0xe6f2ea, 0.4); sparks(foe.position.x, 1, foe.position.z, 14, 0xe6f2ea, 3); playSound('web'); if (foe.def.boss) foe.chill = 2; else foe.stun(1.4); }
   if (blow.heavy) {
+    if (active.has('oath') && time > rideAt) { rideAt = time + 1.1; rideOut(vitals.position.x, vitals.position.z, vitals.yaw, base * 1.1); }
     if (active.has('wildfire') && !(foe.scorched > time)) { foe.scorched = time + 0.5; column(foe.position.x, foe.position.z, 0.85, 0xff6a14); woundCircle(foe.position.x, foe.position.z, 1.7, base * 0.75, 1); playSound('burst'); }
     if (active.has('quake') && !stepped) { stepped = true; setTimeout(() => { stepped = false; }, 700); const { x, z } = vitals.position; flourish(x, z, 7, 0x4dffa0, 0.55); flourish(x, z, 4.6, 0xd0ffe2, 0.4); woundCircle(x, z, 6.4, base * 0.6, 3); playSound('slam'); }
   }
@@ -71,6 +75,11 @@ function onHit(foe, amount, blow) {
 function onGuard(parried) {
   if (!active.has('thorns')) return;
   const { x, z } = vitals.position; flourish(x, z, parried ? 4.2 : 3, 0xffd27a, 0.4); woundCircle(x, z, parried ? 3.8 : 2.7, base * (parried ? 1.5 : 0.7), 7); sparks(x, 1, z, 16, 0xffd27a, 6); playSound('thorns');
+}
+/** Drowned Vestment: being hurt lets the water out. */
+function onHurt() {
+  if (!active.has('tide') || time < tideAt) return;
+  tideAt = time + 5; const { x, z } = vitals.position; flourish(x, z, 5, 0x46c8ff, 0.5); flourish(x, z, 3.2, 0xbfeaff, 0.35); column(x, z, 1.4, 0x2a90d0); sparks(x, 0.6, z, 26, 0x8fdcff, 6); woundCircle(x, z, 4, base * 1.8, 9); playSound('splash');
 }
 function onLethal() {
   if (!active.has('phoenix') || risen) return false;
@@ -83,6 +92,7 @@ function onLethal() {
 export function onDodge(x, z) { if (!active.has('gravestep')) return; column(x, z, 1, 0x33ff73); flourish(x, z, 2.5, 0x4dffa0); woundCircle(x, z, 2.2, base * 0.85, 4); playSound('burst'); }
 /** From run.js when a monster falls. */
 export function onSlain(foe) {
+  if (active.has('ashen')) pyres.push({ x: foe.position.x, z: foe.position.z, wait: 0.28 });
   if (!active.has('souls')) return;
   const s = souls.find((k) => !k.mesh.visible); if (!s) return;
   s.mesh.position.set(foe.position.x, 1, foe.position.z); s.mesh.visible = true; s.age = 0; s.yaw = Math.random() * 6.28; s.target = null; playSound('soul');
@@ -105,6 +115,7 @@ export function updateAbilities(dt) {
     if (Math.random() < dt * 40) mote(p.x, p.y, p.z, 0x8fe8ff, 0.07);
     if (s.target && Math.hypot(s.target.position.x - p.x, s.target.position.z - p.z) < s.target.def.radius + 0.3) { wound(s.target, base * 1.3, Math.sin(s.yaw), Math.cos(s.yaw), 3); sparks(p.x, p.y, p.z, 14, 0x8fe8ff, 4); playSound('hit'); s.mesh.visible = false; } else if (s.age > 5) s.mesh.visible = false;
   }
+  for (let i = pyres.length - 1; i >= 0; i--) { const p = pyres[i]; if ((p.wait -= dt) > 0) continue; pyres.splice(i, 1); column(p.x, p.z, 1.2, 0xff6a14); flourish(p.x, p.z, 2.9, 0xff8a2a); sparks(p.x, 0.5, p.z, 16, 0xff8a2a, 5); woundCircle(p.x, p.z, 2.5, base * 1.1, 4); playSound('burst'); }
   if (!active.has('blades')) return;
   bladeTick -= dt; const cut = bladeTick <= 0; if (cut) bladeTick = 0.28;
   for (let i = 0; i < BLADES; i++) {
@@ -113,4 +124,4 @@ export function updateAbilities(dt) {
     if (cut && !vitals.dead) for (const f of foes) if (f.targetable && Math.hypot(f.position.x - m.position.x, f.position.z - m.position.z) < f.def.radius + 0.55) { wound(f, base * 0.24, Math.sin(a), Math.cos(a), 0.6); sparks(m.position.x, 1.1, m.position.z, 3, 0x9fd8ff, 2.5); }
   }
 }
-export function restAbilities() { active.clear(); for (const b of blades) b.visible = false; for (const s of souls) s.mesh.visible = false; for (const b of bolts) b.mesh.visible = false; might.lastStand = false; might.leech = 0; }
+export function restAbilities() { active.clear(); pyres.length = 0; for (const b of blades) b.visible = false; for (const s of souls) s.mesh.visible = false; for (const b of bolts) b.mesh.visible = false; might.lastStand = false; might.leech = 0; }

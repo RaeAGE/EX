@@ -7,12 +7,12 @@ import { playSound } from './audio.js';
 // Who hurts whom, and how hard. Monsters register themselves in `foes`.
 export const foes = [];
 /** The hero's vital signs. `z` is height off the floor, `safe` covers the middle of a roll. */
-export const vitals = { hp: 100, max: 100, dead: false, safe: false, guarding: false, guardAge: 0, yaw: 0, position: new THREE.Vector3(), poison: 0, ward: 1, onHurt: null };
+export const vitals = { hp: 100, max: 100, dead: false, safe: false, guarding: false, guardAge: 0, yaw: 0, position: new THREE.Vector3(), poison: 0, slow: 0, pullX: 0, pullZ: 0, ward: 1, onHurt: null };
 export const comboMeter = { hits: 0, timer: 0 };
 /** What level, skills, gear and blessings add up to for this run. */
 export const might = { damage: 1, crit: 0.08, critDamage: 1.6, armor: 0, speed: 1, leech: 0, lastStand: false, orbs: 1 };
 /** abilities.js listens here: a blow landed, a blow was guarded, and a death that might be refused. */
-export const hooks = { onHit: null, onGuard: null, onLethal: null, onStruck: null };
+export const hooks = { onHit: null, onGuard: null, onLethal: null, onStruck: null, onHurt: null };
 
 const COMBO_WINDOW = 2.4, PARRY_WINDOW = 0.2;
 let freeze = 0, poisonTick = 0;
@@ -30,14 +30,14 @@ const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))
 function land(foe, blow, dirX, dirZ) {
   comboMeter.hits++; comboMeter.timer = COMBO_WINDOW;
   const crit = Math.random() < might.crit || foe.frozen > 0, bonus = 1 + Math.min(0.3, comboMeter.hits * 0.015);
-  const amount = Math.max(1, Math.round(blow.damage * might.damage * bonus * (0.92 + Math.random() * 0.16) * (crit ? might.critDamage : 1)));
+  const amount = Math.max(1, Math.round(blow.damage * might.damage * bonus * (0.92 + Math.random() * 0.16) * (crit ? might.critDamage : 1) * (foe.scorn || 1)));
   const y = foe.def.height * 0.6;
   if (foe.hurt(amount, dirX, dirZ, blow.knock, blow.stagger * (crit ? 1.5 : 1)) === 'guarded') {
     showNumber(foe.position.x, foe.def.height + 0.15, foe.position.z, 'Guarded', 'chip');
     sparks(foe.position.x - dirX * 0.6, 1.1, foe.position.z - dirZ * 0.6, 8, 0xffe2a0, 4); hitStop(0.03); playSound('block');
     return;
   }
-  showNumber(foe.position.x, foe.def.height + 0.15, foe.position.z, amount, crit ? 'crit' : 'hit');
+  showNumber(foe.position.x, foe.def.height + 0.15, foe.position.z, amount, foe.scorn < 1 ? 'chip' : crit ? 'crit' : 'hit');
   sparks(foe.position.x - dirX * foe.def.radius * 0.6, y, foe.position.z - dirZ * foe.def.radius * 0.6, crit ? 14 : 8, blow.color, crit ? 5 : 3.4);
   hitStop(blow.heavy || crit ? 0.085 : 0.045);
   shakeCamera(blow.heavy ? 0.1 : 0.035);
@@ -50,7 +50,7 @@ function land(foe, blow, dirX, dirZ) {
 /** Damage that isn't a blade: ability magic, explosions, burning. */
 export function wound(foe, amount, dirX = 0, dirZ = 0, knock = 0, kind = 'magic') {
   if (!foe.targetable) return;
-  const n = Math.max(1, Math.round(amount));
+  const n = Math.max(1, Math.round(amount * (foe.scorn || 1)));
   foe.hurt(n, dirX, dirZ, knock, n * 0.4, true);
   showNumber(foe.position.x, foe.def.height + 0.15, foe.position.z, n, kind);
 }
@@ -153,7 +153,7 @@ export function hurtHero(damage, x, z, { knock = 3, heavy = false, low = false, 
   playSound('hurt'); flashHurt(heavy);
   comboMeter.hits = 0; setCombo(0);
   takeDamage(amount, 'taken');
-  if (vitals.onHurt) vitals.onHurt(dx / d, dz / d, knock, heavy);
+  if (vitals.onHurt) vitals.onHurt(dx / d, dz / d, knock, heavy); if (hooks.onHurt && !vitals.dead) hooks.onHurt();
   return 'hit';
 }
 
@@ -172,11 +172,12 @@ export function healHero(amount, quiet = false) {
 }
 
 export function resetVitals(max) {
-  Object.assign(vitals, { hp: max, max, dead: false, safe: false, guarding: false, poison: 0 });
+  Object.assign(vitals, { hp: max, max, dead: false, safe: false, guarding: false, poison: 0, slow: 0, pullX: 0, pullZ: 0 });
   comboMeter.hits = 0; comboMeter.timer = 0; setCombo(0);
 }
 
 export function updateCombat(dt) {
+  vitals.slow -= dt;
   if (comboMeter.timer > 0 && (comboMeter.timer -= dt) <= 0) { comboMeter.hits = 0; setCombo(0); }
   if (vitals.poison > 0 && !vitals.dead) {
     vitals.poison -= dt; poisonTick -= dt;

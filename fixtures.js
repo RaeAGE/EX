@@ -78,3 +78,18 @@ export class Chest {
     if (this.opened) { this.lid.rotation.x += (-1.95 - this.lid.rotation.x) * Math.min(1, dt * 7); if (this.time < 1.4 && Math.random() < dt * 40) mote(p.x, 0.6, p.z, 0xffc04a); }
   }
 }
+
+/** The bowl that wakes a stage's master. Lighting it is the point of no return. */
+export class Altar {
+  constructor() {
+    this.root = new THREE.Group(); const base = prop('shaft'), bowl = prop('bowl'), skull = prop('skull'); base.scale.set(0.95, 0.86, 0.95); base.position.y = 0.43; bowl.position.y = 0.88; skull.position.set(0, 0.92, 0.1); skull.scale.setScalar(1.5); skull.rotation.y = Math.PI / 4;
+    this.root.add(base, bowl, skull); this.root.visible = false; scene.add(this.root); this.box = addCollider(0, 9999, 0.5, 0.5); this.box.on = false; this.fire = addFire(0, 1.15, -9999, { size: 0.8, power: 26, soul: 'grave', range: 7 }); this.fire.on = false; this.rise = 0; this.up = false;
+  }
+  place(x, z) { this.root.position.set(x, -1.6, z); this.root.visible = this.up = true; this.rise = 0; Object.assign(this.box, { minX: x - 0.5, maxX: x + 0.5, minZ: z - 0.5, maxZ: z + 0.5, on: true }); Object.assign(this.fire, { x, z, lx: x, lz: z }); }
+  sink() { this.up = false; this.box.on = false; this.fire.on = false; sparks(this.root.position.x, 1.2, this.root.position.z, 40, 0x4dffa0, 6); }
+  hide() { this.root.visible = this.up = false; this.box.on = false; this.fire.on = false; }
+  update(dt) {
+    if (!this.root.visible) return;
+    const p = this.root.position; p.y += Math.max(-dt * 1.6, Math.min(dt * 1.6, (this.up ? 0 : -1.8) - p.y)); if (this.up) this.fire.on = p.y > -0.05; else if (p.y <= -1.79) this.root.visible = false;
+  }
+}

@@ -169,7 +169,7 @@ const STATES = {
     const { def } = hero;
     if (tryActions(dashTimer > 0 ? dashAttack : nextInCombo)) return;
     if (controls.block) { setState('block'); hero.playHalf('upper', def.guard, 0.11, 2.4, Math.max(0, def.guardHold - 0.25)); return; }
-    steer(def.speed * might.speed * (drinkTimer > 0 ? 0.55 : 1), dt);
+    steer(def.speed * might.speed * (vitals.slow > 0 ? 0.42 : 1) * (drinkTimer > 0 ? 0.55 : 1), dt);
     const amount = wish.length();
     if (drinkTimer > 0) { // the arms drink while the legs keep going
       drinkTimer -= dt; if (amount > 0.05) { turnTo(Math.atan2(wish.x, wish.z), 14, dt); hero.playHalf('lower', 'walk', 0.12, 1.7); }
@@ -288,8 +288,9 @@ export function updatePlayer(dt) {
   stateTime += dt; comboTimer -= dt; dashTimer -= dt; safeTimer -= dt;
   wish.copy(SCREEN_RIGHT).multiplyScalar(controls.moveX).addScaledVector(SCREEN_UP, controls.moveY);
   STATES[player.state](dt, hero);
-  player.position.x += player.velocity.x * dt;
-  player.position.z += player.velocity.z * dt;
+  const ease = Math.exp(-5 * dt); vitals.pullX *= ease; vitals.pullZ *= ease; // an undertow drags at the feet
+  player.position.x += (player.velocity.x + vitals.pullX) * dt;
+  player.position.z += (player.velocity.z + vitals.pullZ) * dt;
   resolveCollisions(player.position, RADIUS);
   findNearby();
   syncVitals();

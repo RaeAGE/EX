@@ -1,6 +1,7 @@
 import { controls, consume, clearPresses } from './controls.js';
 import { save, writeSave, heroSave, canPay, pay, weaponCost, weaponCap, stationCost, stashSize } from './save.js';
 import { RARITY } from './items.js';
+import { topTier, isOpen } from './stages.js';
 import { VIEWS } from './views.js';
 import { burst, shake, pop, countUp, sequence, stopSequence } from './uifx.js';
 import { playSound, setVolume, volumeOf } from './audio.js';
@@ -20,6 +21,7 @@ export function initPanels(callbacks) {
   root.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') light(null); });
 }
 export function openPanel(name, data = null) {
+  if (name === 'descend') data = isOpen(save.stage) ? { stage: save.stage, tier: Math.max(1, Math.min(save.tier, topTier(save.stage))) } : { stage: 0, tier: topTier(0) };
   current = name; args = data; picked = null; locked = name === 'blessing' || name === 'result'; armed = performance.now() + (name === 'blessing' ? 900 : locked ? 500 : 0);
   clearPresses(); hot = null; tiltX = tiltY = 9; hold = 0.4; // whatever was held to get here doesn't count
   root.hidden = false; root.className = `at-${name}`; document.body.classList.add('menu'); document.body.classList.toggle('station', isStation()); playSound(OPENING[name]);
@@ -46,8 +48,8 @@ function show(r) {
 
 const at = (q) => $(q) || $('.sheet');
 const ACTS = {
-  close: () => closePanel(), depth: (v) => { args = Number(v); save.depth = args; writeSave(); draw(); playSound('page'); },
-  go: (v) => { closePanel(); hooks.descend(Number(v)); }, done: () => { closePanel(); hooks.done(); }, abandon: () => { closePanel(); hooks.abandon(); },
+  close: () => closePanel(), stage: (v) => { save.stage = Number(v); save.tier = topTier(save.stage); args = { stage: save.stage, tier: save.tier }; writeSave(); draw(); playSound('page'); }, tier: (v) => { save.tier = Number(v); args = { ...args, tier: save.tier }; writeSave(); draw(); playSound('page'); },
+  go: () => { const { stage, tier } = args; closePanel(); hooks.descend(stage, tier); }, done: () => { closePanel(); hooks.done(); }, abandon: () => { closePanel(); hooks.abandon(); },
   build(id) { if (!pay(stationCost(save.base[id]))) return; save.base[id]++; writeSave(); playSound('build'); hooks.built(id); draw(); burst(at('.works .lit:last-of-type'), '#ffc04a', 46, 1); shake($('.sheet')); pop($('.works .pips')); },
   reforge() { const h = heroSave(); if (h.weapon >= weaponCap() || !canPay(weaponCost(h.weapon))) return; pay(weaponCost(h.weapon)); h.weapon++; writeSave(); playSound('anvil'); hooks.gear(); draw(); burst(at('.blank'), '#ffb04a', 70, 1.4); burst(at('.blank'), '#fff2c0', 20, 0.7, 'star'); shake($('.sheet'), 9); pop($('#plus'), 2.4); },
   pick: (v) => { picked = v; draw(); const c = $('.card'); if (c) c.classList.add('fresh'); playSound('click'); },
