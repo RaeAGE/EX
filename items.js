@@ -23,7 +23,7 @@ export const ABILITIES = {
   phoenix: { slot: 'relic', name: 'Undying Heart', text: 'Once a run, death erupts in fire and you stand back up.', boss: true },
 };
 
-const NAMES = {
+export const NAMES = {
   weapon: ['Notched Edge', 'Gravedigger\'s Edge', 'Warden\'s Temper', 'Cinder Edge', 'Hollow Fang', 'Oathbreaker'],
   armor: ['Burial Mail', 'Tomb Plate', 'Pilgrim\'s Coat', 'Ashwalker Mantle', 'Crypt Hide', 'Mourner\'s Guard'],
   relic: ['Bone Charm', 'Widow\'s Eye', 'Cracked Reliquary', 'Bell of the Dead', 'Ember Rosary', 'Saint\'s Knuckle'],

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { renderer, scene, camera, canvas, updateCamera, lowerResolution } from './world.js';
+import { renderer, scene, camera, canvas, updateCamera, updateShowcase, setWarmth, lowerResolution } from './world.js';
 import { controls, consume, clearPresses, initControls, updateControls } from './controls.js';
 import { initEffects, updateEffects } from './effects.js';
 import { initTrails, updateTrails, traceBlades } from './trail.js';
@@ -18,7 +18,10 @@ import { initAbilities, updateAbilities } from './abilities.js';
 import { initLoot, updateLoot } from './loot.js';
 import { initRun, updateRun, run } from './run.js';
 import { initGame, updateGame, openStation, enterRefuge, pause } from './game.js';
-import { isPanelOpen, updatePanel } from './panels.js';
+import { isPanelOpen, isStation, updatePanel } from './panels.js';
+import { updateFx } from './uifx.js';
+import { loadPet, updatePet } from './pet.js';
+import { updateYard } from './training.js';
 import { loadSave } from './save.js';
 import { updateHud, showToast } from './hud.js';
 import { initDebug, updateDebug } from './debug.js';
@@ -39,7 +42,7 @@ function updatePrompt() {
   const key = controls.mode === 'keyboard' ? 'E' : controls.mode === 'gamepad' ? 'Y' : '', text = label && key ? `${key}  ${label}` : label;
   if (text === shownPrompt) return;
   shownPrompt = text;
-  promptEl.textContent = text;
+  promptEl.textContent = label; if (key && label) { const k = document.createElement('kbd'); k.textContent = key; promptEl.prepend(k); }
   promptEl.hidden = !text;
   interactBtn.hidden = !text;
 }
@@ -53,7 +56,11 @@ function guardFrameRate(raw) {
 }
 
 function play(dt) {
-  if (isPanelOpen()) { updatePanel(); updateHud(0, vitals, foes); return 0; } // menus stop the world
+  if (isPanelOpen()) { // menus stop the fight, but home goes on around them
+    updatePanel(); updateHud(0, vitals, foes); if (run.active) return 0;
+    player.hero.update(dt); if (player.hero.cape) player.hero.cape.update(dt); updateRefuge(dt); updatePet(dt, true); updateGame(dt, true);
+    if (isStation()) updateShowcase(dt, player.position, 0.17); return dt;
+  }
   if (consume('back')) { pause(); return 0; }
   const slowed = worldTime(dt); // a beat of slow motion when a blow lands
   updatePlayer(slowed);
@@ -64,6 +71,7 @@ function play(dt) {
   updateLoot(slowed);
   updateCombat(slowed);
   if (run.active) updateCrypt(slowed, player.position.x, player.position.z); else updateRefuge(slowed);
+  updatePet(slowed, !run.active); updateYard(slowed, !run.active);
   updateCamera(dt, player.position, player.velocity);
   updateHud(dt, vitals, foes);
   updateGame(dt);
@@ -78,6 +86,7 @@ function step(dt) {
   updateEffects(world);
   updateTrails(world);
   updateMusic();
+  updateFx(dt);
   updatePrompt();
 }
 
@@ -97,7 +106,7 @@ async function start() {
   initEffects();
   await initTrails(manager);
   initHazards();
-  const [heroes] = await Promise.all([loadHeroes(manager), loadMonsters(manager), loadKit(manager)]);
+  const [heroes] = await Promise.all([loadHeroes(manager), loadMonsters(manager), loadKit(manager), loadPet(manager)]);
   buildRefuge(openStation);
   buildCrypt();
   initAbilities(); initLoot();
@@ -106,7 +115,7 @@ async function start() {
   initRun((what) => openStation(what));
   initSelect(heroes, enterRefuge);
   openSelect();
-  setMood('refuge');
+  setMood('refuge'); setWarmth(1);
   renderer.compile(scene, camera);
   $('loading').classList.add('done');
   last = performance.now();

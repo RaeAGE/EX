@@ -38,7 +38,7 @@ export const HEROES = [
       { clip: 'blades', rate: 1.5, from: 0.5, cut: [0.54, 0.84], next: 0.8, end: 1.02, lunge: 3.2, sound: 'swing', damage: 15, reach: 1.93, arc: 2.3, knock: 1.6, stagger: 7 },
       { clip: 'blades', rate: 1.55, from: 0.98, cut: [1.02, 1.34], next: 1.34, end: 1.6, lunge: 3.2, sound: 'swing', damage: 17, reach: 1.98, arc: 1.9, knock: 2, stagger: 8 },
       { clip: 'cross', rate: 1.45, from: 0.3, cut: [0.38, 0.6], next: 0.72, end: 1.0, lunge: 5, sound: 'heavy', damage: 32, reach: 2.08, arc: 2.4, knock: 3.5, stagger: 18, shake: 0.04 },
-      { clip: 'flip', rate: 1.3, from: 0.12, cut: [0.18, 0.56], next: 0.8, end: 1.05, lunge: 6, sound: 'heavy', impact: 0.5, ahead: 0.9, area: 1.7, damage: 44, knock: 6, stagger: 28, heavy: true, light: true },
+      { clip: 'combo', rate: 1.75, from: 1.32, cut: [1.44, 1.78], next: 1.9, end: 2.25, lunge: 5, sound: 'heavy', reach: 2.15, arc: 6.3, damage: 46, knock: 6, stagger: 28, heavy: true, shake: 0.09 },
     ],
     dash: { clip: 'dash', rate: 1.35, from: 0.22, cut: [0.26, 0.46], next: 0.54, end: 0.9, lunge: 11, sound: 'swing', damage: 27, reach: 2.18, arc: 2.6, knock: 3, stagger: 14 },
     counter: { clip: 'cross', rate: 1.5, from: 0.34, cut: [0.38, 0.6], next: 0.72, end: 1.0, lunge: 6, sound: 'heavy', damage: 41, reach: 2.18, arc: 2.8, knock: 4, stagger: 30, heavy: true },
@@ -64,7 +64,7 @@ export const HEROES = [
 ];
 
 const UPPER = /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/;
-const ONCE = new Set(['slam', 'blades', 'cross', 'staff', 'thrust', 'roll', 'hit', 'death', 'interact', 'guard_high', 'guard_low', 'swing', 'combo', 'dash', 'flip', 'jump', 'land', 'knockdown', 'h_drink']);
+const ONCE = new Set(['slam', 'blades', 'cross', 'staff', 'thrust', 'roll', 'hit', 'death', 'interact', 'guard_high', 'guard_low', 'swing', 'combo', 'dash', 'flip', 'jump', 'land', 'knockdown', 'h_drink', 'h_cheer']);
 
 function makeMaterials(def, tex) {
   const std = (o) => new THREE.MeshStandardMaterial(o);

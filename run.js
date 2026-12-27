@@ -89,7 +89,7 @@ function place(next) {
 function fell(foe) {
   if (!run.active) return;
   const worth = foe.def.xp * (foe.trait ? 2.4 : 1) * (foe.minion ? 0.2 : 1) * (1 + (run.depth - 1) * 0.3);
-  pack.xp += worth; if (!foe.minion) pack.slain++;
+  pack.xp += worth; if (!foe.minion) { pack.slain++; pack.kills[foe.kind] = (pack.kills[foe.kind] || 0) + 1; }
   onSlain(foe);
   if (foe.def.boss) { // his fall ends everything he raised
     for (const f of foes) if (f !== foe && f.active && f.hp > 0) { f.immune = false; f.hp = 0; f.fuse = 0; f.trait = null; f.die(); f.fuse = 0; }

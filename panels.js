@@ -1,113 +1,71 @@
 import { controls, consume, clearPresses } from './controls.js';
-import { save, writeSave, heroSave, xpNeeded, isTired, canPay, pay, MATERIALS, STATIONS, MAX_STATION, MAX_WEAPON, MAX_LEVEL, MAX_DEPTH, TIRED, stationCost, weaponCost, weaponCap, stashSize, packSize, flaskCount } from './save.js';
-import { RARITY, ABILITIES, SLOT_NAMES, STAT_TEXT, heroStats } from './items.js';
-import { HEROES } from './heroes.js';
+import { save, writeSave, heroSave, canPay, pay, weaponCost, weaponCap, stationCost, stashSize } from './save.js';
+import { RARITY } from './items.js';
+import { VIEWS } from './views.js';
+import { burst, shake, pop, countUp, sequence, stopSequence } from './uifx.js';
 import { playSound } from './audio.js';
 
-// Every menu in the refuge and the crypt. Works by touch, mouse, keyboard and gamepad:
-// the stick moves the highlight, A or E chooses, B or Escape goes back.
-const root = document.getElementById('panel'), $ = (q) => root.querySelector(q);
+// Runs the menus: opening, choosing, and the show that goes with it. Works by touch, mouse, keyboard
+// and gamepad: the stick moves the highlight, A or E chooses, B or Escape goes back.
+const root = document.getElementById('panel'), $ = (q) => root.querySelector(q), $$ = (q) => [...root.querySelectorAll(q)];
+const GLOW = ['#dfe6ee', '#6aa8ff', '#c07bff', '#ffb84a'], OPENING = { forge: 'slamUi', vault: 'chest', shrine: 'bless', hearth: 'page', descend: 'page', blessing: 'bless', pause: 'slamUi', result: 'slamUi' };
 let current = null, args = null, picked = null, tilt = 0, hooks = {}, locked = false, armed = 0;
 
 export const isPanelOpen = () => !root.hidden;
+/** True for the refuge's stations, which are shown beside a live view of the hero. */
+export const isStation = () => !root.hidden && ['forge', 'vault', 'shrine', 'hearth', 'descend'].includes(current);
 export function initPanels(callbacks) {
   hooks = callbacks;
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) act(b); else if (e.target === root && !locked) closePanel(); });
 }
 export function openPanel(name, data = null) {
-  current = name; args = data; picked = null; locked = name === 'blessing' || name === 'result'; armed = performance.now() + (locked ? 350 : 0);
-  clearPresses(); tilt = 1; root.hidden = false; document.body.classList.add('menu'); playSound(name === 'blessing' ? 'bless' : 'open'); draw();
+  current = name; args = data; picked = null; locked = name === 'blessing' || name === 'result'; armed = performance.now() + (name === 'blessing' ? 900 : locked ? 500 : 0);
+  clearPresses(); tilt = 1; root.hidden = false; root.className = `at-${name}`; document.body.classList.add('menu'); document.body.classList.toggle('station', isStation()); playSound(OPENING[name]);
+  if (name === 'vault') { const first = Object.values(heroSave().gear).find(Boolean) || save.stash[0]; if (first) picked = first.id; }
+  draw(); const s = $('.sheet'); if (s) s.classList.add('enter');
+  stopSequence(); if (name === 'result') show(data); else if (name === 'blessing') sequence([[420, () => playSound('page')], [130, () => playSound('page')], [130, () => playSound('page')]]);
 }
-export function closePanel() { if (root.hidden) return; root.hidden = true; document.body.classList.remove('menu'); clearPresses(); current = null; if (hooks.closed) hooks.closed(); }
+export function closePanel() { if (root.hidden) return; root.hidden = true; stopSequence(); document.body.classList.remove('menu', 'station'); clearPresses(); current = null; if (hooks.closed) hooks.closed(); }
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const heroDef = (id = save.active) => HEROES.find((h) => h.id === id);
-const mats = (bag, have = null) => Object.entries(bag).filter(([, n]) => n > 0).map(([k, n]) => `<span class="mat${have && have[k] < n ? ' short' : ''}" style="--c:${MATERIALS[k].color}"><i></i>${n} ${MATERIALS[k].name}</span>`).join('') || '<span class="mat none">Nothing</span>';
-const button = (label, what, { off = false, main = false, value = '' } = {}) => `<button class="btn${main ? ' main' : ''}" data-do="${what}" data-v="${esc(value)}"${off ? ' disabled' : ''}>${label}</button>`;
-const meter = (part, cls) => `<div class="meter ${cls}"><i style="transform:scaleX(${Math.max(0, Math.min(1, part))})"></i></div>`;
-const frame = (title, sub, body, wide = false) => `<section class="sheet${wide ? ' wide' : ''}"><header><div><h2>${title}</h2><p>${sub}</p></div>${locked ? '' : '<button class="x" data-do="close" aria-label="Close">&times;</button>'}</header><div class="scroll">${body}</div></section>`;
-const purse = () => `<div class="purse">${Object.keys(MATERIALS).map((k) => `<span class="mat" style="--c:${MATERIALS[k].color}"><i></i>${save.bag[k]} ${MATERIALS[k].name}</span>`).join('')}</div>`;
-
-function stationBlock(id) {
-  const n = save.base[id], s = STATIONS[id];
-  if (n >= MAX_STATION) return `<div class="row"><div><h3>${s.name}, level ${n}</h3><p>${s.blurb(n)}. Fully built.</p></div></div>`;
-  const cost = stationCost(n);
-  return `<div class="row"><div><h3>${s.name}, level ${n}</h3><p>${s.blurb(n)}</p><p class="next">Level ${n + 1}: ${s.next(n + 1)}</p><div class="cost">${mats(cost, save.bag)}</div></div>${button('Build', 'build', { off: !canPay(cost), value: id })}</div>`;
+/** The end-of-run reveal: haul counts up, finds land one by one, experience fills, levels burst. */
+function show(r) {
+  const steps = [[360, () => shake($('.sheet'), 5)]];
+  for (const el of $$('[data-step]')) steps.push([170, () => { el.classList.add('in'); const b = el.querySelector('b'); countUp(b, Number(b.dataset.count), 380, () => playSound('count')); }]);
+  for (const el of $$('[data-find]')) { const k = Number(el.dataset.find); steps.push([k > 1 ? 650 : 330, () => { el.classList.add('in'); playSound(r.died ? 'deny' : k > 1 ? 'epic' : 'drop'); if (!r.died) { burst(el.querySelector('.tile'), GLOW[k], 12 + k * 16, 0.7 + k * 0.3, k > 1 ? 'star' : 'spark'); if (k > 1) shake($('.sheet'), 3 + k * 2); } }]); }
+  steps.push([350, () => { const b = $('.who [data-count]'); countUp(b, Number(b.dataset.count), 800, () => playSound('count')); }]);
+  const bar = () => $('#xp'); for (let i = 0; i < r.levels; i++) {
+    steps.push([i ? 420 : 60, () => { bar().style.transform = 'scaleX(1)'; }]);
+    steps.push([620, () => { const lv = $('#lv'); lv.textContent = r.levelFrom + i + 1; pop(lv, 2.6); playSound('level'); burst(lv, '#ffd46a', 54, 1.25, 'star'); $('.who').classList.add('levelled'); bar().style.transition = 'none'; bar().style.transform = 'scaleX(0)'; void bar().offsetWidth; bar().style.transition = ''; }]);
+  }
+  steps.push([r.levels ? 380 : 60, () => { bar().style.transform = `scaleX(${r.xpTo})`; }]);
+  for (const el of $$('[data-news]')) steps.push([420, () => { el.classList.add('in'); playSound('take'); burst(el, '#8fffc0', 18, 0.8, 'star'); }]);
+  sequence(steps);
 }
-const itemLine = (it) => Object.entries(it.stats).map(([k, v]) => STAT_TEXT[k](v)).join(', ');
-const itemCard = (it, what, on = false) => `<button class="item${on ? ' on' : ''}" data-do="${what}" data-v="${it.id}" style="--c:${RARITY[it.rarity].color}"><b>${esc(it.name)}</b><span>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot].toLowerCase()}</span></button>`;
-const itemFull = (it) => `<h3 style="color:${RARITY[it.rarity].color}">${esc(it.name)}</h3><p>${RARITY[it.rarity].name} ${SLOT_NAMES[it.slot].toLowerCase()}, found at depth ${it.depth}</p><p>${itemLine(it)}</p>${it.ability ? `<p class="power"><b>${ABILITIES[it.ability].name}.</b> ${ABILITIES[it.ability].text}</p>` : ''}`;
 
-const VIEWS = {
-  descend() {
-    const h = heroSave(), d = Math.min(args || save.depth, save.best), tired = isTired(save.active);
-    const steps = Array.from({ length: MAX_DEPTH }, (_, i) => i + 1).map((n) => `<button class="pip${n === d ? ' on' : ''}" data-do="depth" data-v="${n}"${n > save.best ? ' disabled' : ''} aria-label="Depth ${n}">${n}</button>`).join('');
-    return frame('The Crypt', `${heroDef().name}, level ${h.level}`, `
-      <h3>Depth</h3><div class="pips">${steps}</div><p>Deeper halls hit harder, and give better loot and more experience. Slay the Colossus to open the next.</p>
-      <h3>Fatigue ${h.fatigue}%</h3>${meter(h.fatigue / 100, h.fatigue >= TIRED ? 'tired' : 'calm')}
-      <p>${tired ? `${heroDef().name} is too tired to go. Speak to another hero, and this one will rest while they are away.` : `A run is tiring. At ${TIRED}% a hero must rest while someone else goes.`}</p>
-      <p>You carry ${flaskCount()} flasks and have room for ${packSize()} finds. Leave by a portal to keep them. Die and they are lost.</p>
-      <div class="end">${button('Descend', 'go', { main: true, off: tired, value: d })}</div>`);
-  },
-  forge() {
-    const h = heroSave(), n = h.weapon, cap = weaponCap(), cost = weaponCost(n), done = n >= MAX_WEAPON;
-    return frame('The Forge', `${heroDef().name}'s weapon is +${n}`, `${purse()}
-      <div class="row"><div><h3>Reforge to +${done ? n : n + 1}</h3><p>${done ? 'It cannot be made any better.' : `Damage goes from +${n * 7}% to +${(n + 1) * 7}%`}</p>${done ? '' : n >= cap ? '<p class="next">Raise the forge first</p>' : `<div class="cost">${mats(cost, save.bag)}</div>`}</div>${done ? '' : button('Reforge', 'reforge', { off: n >= cap || !canPay(cost), main: true })}</div>${stationBlock('forge')}`);
-  },
-  vault() {
-    const h = heroSave(), gear = h.gear, it = save.stash.find((k) => k.id === picked) || Object.values(gear).find((k) => k && k.id === picked), worn = it && gear[it.slot] && gear[it.slot].id === it.id, now = it && gear[it.slot];
-    return frame('The Vault', `${heroDef().name}. ${save.stash.length} of ${stashSize()} stored`, `${purse()}
-      <div class="split"><div><h3>Wearing</h3><div class="items">${Object.keys(SLOT_NAMES).map((s) => (gear[s] ? itemCard(gear[s], 'pick', picked === gear[s].id) : `<div class="item empty"><span>No ${SLOT_NAMES[s].toLowerCase()}</span></div>`)).join('')}</div>
-      <h3>Stored</h3><div class="items">${[...save.stash].sort((a, b) => b.rarity - a.rarity).map((k) => itemCard(k, 'pick', picked === k.id)).join('') || '<p>Empty. Bring finds back from the crypt.</p>'}</div></div>
-      <aside>${it ? `${itemFull(it)}${!worn && now ? `<p class="next">Now wearing ${esc(now.name)}: ${itemLine(now)}</p>` : ''}<div class="end">${worn ? button('Take off', 'unequip', { value: it.slot, off: save.stash.length >= stashSize() }) : button('Wear', 'equip', { main: true, value: it.id })}${worn ? '' : button('Melt down', 'salvage', { value: it.id })}</div>${worn ? '' : `<div class="cost">Melts into ${mats(RARITY[it.rarity].salvage)}</div>`}` : '<p>Pick a piece to see what it does.</p>'}</aside></div>${stationBlock('vault')}`, true);
-  },
-  shrine() {
-    const h = heroSave(), s = heroStats(heroDef());
-    const skills = { might: ['Might', '+4% damage'], vigor: ['Vigor', '+5% health'], cunning: ['Cunning', '+1.5% critical chance, +4% critical damage'], haste: ['Haste', '+1.5% movement'] };
-    return frame('The Soul Shrine', `${heroDef().name}, level ${h.level}${h.level < MAX_LEVEL ? `. ${h.xp} of ${xpNeeded(h.level)} to the next` : ''}`, `${meter(h.level < MAX_LEVEL ? h.xp / xpNeeded(h.level) : 1, 'xp')}
-      <p class="stats">${s.health} health, +${Math.round(s.damage * 100 - 100)}% damage, ${Math.round(s.crit * 100)}% critical chance, ${Math.round(s.armor * 100)}% less damage taken</p>
-      <h3>${h.points ? `${h.points} skill point${h.points > 1 ? 's' : ''} to spend` : 'No skill points. Each level gives one'}</h3>
-      <div class="skills">${Object.entries(skills).map(([k, [n, t]]) => `<button class="skill" data-do="skill" data-v="${k}"${h.points ? '' : ' disabled'}><b>${n} ${h.skills[k]}</b><span>${t}</span></button>`).join('')}</div>${purse()}${stationBlock('shrine')}`);
-  },
-  hearth() {
-    return frame('The Hearth', 'Whoever stays behind rests here', `${HEROES.map((d) => { const h = heroSave(d.id); return `<div class="row"><div><h3>${d.name}, level ${h.level}</h3>${meter(h.fatigue / 100, h.fatigue >= TIRED ? 'tired' : 'calm')}<p>${h.fatigue}% fatigue. ${h.fatigue >= TIRED ? 'Must rest' : h.fatigue > 0 ? 'Ready' : 'Fully rested'}</p></div>${d.id === save.active ? '<span class="tag">With you</span>' : button('Switch', 'switch', { value: d.id })}</div>`; }).join('')}${purse()}${stationBlock('hearth')}`);
-  },
-  blessing() {
-    return frame('The dead offer a gift', 'Choose one. It lasts until you leave the crypt', `<div class="gifts">${args.map((b) => `<button class="gift" data-do="bless" data-v="${b.id}"><b>${b.name}</b><span>${b.text}</span></button>`).join('')}</div>`);
-  },
-  result() {
-    const r = args, h = heroSave(r.hero);
-    return frame(r.title, r.sub, `<div class="split even"><div><h3>${r.died ? 'Lost in the crypt' : 'Brought home'}</h3><div class="cost">${mats(r.bag)}</div><div class="items">${r.items.map((it) => `<div class="item" style="--c:${RARITY[it.rarity].color}"><b>${esc(it.name)}</b><span>${itemLine(it)}</span></div>`).join('')}</div>${r.melted ? `<p>The vault was full, so ${r.melted} ${r.melted > 1 ? 'finds were' : 'find was'} melted down.</p>` : ''}</div>
-      <div><h3>${heroDef(r.hero).name}, level ${h.level}</h3>${meter(h.level < MAX_LEVEL ? h.xp / xpNeeded(h.level) : 1, 'xp')}<p>+${r.xp} experience${r.levels ? `. <b class="up">Level up! ${r.levels} skill point${r.levels > 1 ? 's' : ''} to spend</b>` : ''}</p><p>${r.slain} slain in ${r.time}</p>
-      <p>Fatigue is now ${h.fatigue}%${isTired(r.hero) ? '. Too tired to go again until rested' : ''}</p>${r.unlocked ? `<p><b class="up">Depth ${r.unlocked} is open</b></p>` : ''}</div></div><div class="end">${button('Back to the refuge', 'done', { main: true })}</div>`, true);
-  },
-  pause() {
-    return frame('Paused', 'The crypt waits', `<p>Leaving now abandons everything in your pack.</p><div class="end">${button('Keep fighting', 'close', { main: true })}${button('Abandon the run', 'abandon')}</div>`);
-  },
-};
-
+const at = (q) => $(q) || $('.sheet');
 const ACTS = {
-  close: () => closePanel(), depth: (v) => { args = Number(v); save.depth = args; writeSave(); draw(); },
+  close: () => closePanel(), depth: (v) => { args = Number(v); save.depth = args; writeSave(); draw(); playSound('page'); },
   go: (v) => { closePanel(); hooks.descend(Number(v)); }, done: () => { closePanel(); hooks.done(); }, abandon: () => { closePanel(); hooks.abandon(); },
-  build(id) { if (!pay(stationCost(save.base[id]))) return; save.base[id]++; writeSave(); playSound('build'); hooks.built(id); draw(); },
-  reforge() { const h = heroSave(); if (h.weapon >= weaponCap() || !pay(weaponCost(h.weapon))) return; h.weapon++; writeSave(); playSound('anvil'); hooks.gear(); draw(); },
-  pick: (v) => { picked = v; draw(); },
-  equip(id) { const h = heroSave(), i = save.stash.findIndex((k) => k.id === id); if (i < 0) return; const [it] = save.stash.splice(i, 1), old = h.gear[it.slot]; if (old) save.stash.push(old); h.gear[it.slot] = it; writeSave(); playSound('take'); hooks.gear(); draw(); },
+  build(id) { if (!pay(stationCost(save.base[id]))) return; save.base[id]++; writeSave(); playSound('build'); hooks.built(id); draw(); burst(at('.works .lit:last-of-type'), '#ffc04a', 46, 1); shake($('.sheet')); pop($('.works .pips')); },
+  reforge() { const h = heroSave(); if (h.weapon >= weaponCap() || !canPay(weaponCost(h.weapon))) return; pay(weaponCost(h.weapon)); h.weapon++; writeSave(); playSound('anvil'); hooks.gear(); draw(); burst(at('.blank'), '#ffb04a', 70, 1.4); burst(at('.blank'), '#fff2c0', 20, 0.7, 'star'); shake($('.sheet'), 9); pop($('#plus'), 2.4); },
+  pick: (v) => { picked = v; draw(); const c = $('.card'); if (c) c.classList.add('fresh'); playSound('click'); },
+  equip(id) { const h = heroSave(), i = save.stash.findIndex((k) => k.id === id); if (i < 0) return; const [it] = save.stash.splice(i, 1), old = h.gear[it.slot]; if (old) save.stash.push(old); h.gear[it.slot] = it; writeSave(); playSound(it.rarity > 1 ? 'epic' : 'metal'); hooks.gear(it); draw(); const t = $(`.doll [data-v="${id}"]`); burst(t || $('.sheet'), GLOW[it.rarity], 20 + it.rarity * 14, 0.8, it.rarity > 1 ? 'star' : 'spark'); pop(t, 1.5); },
   unequip(slot) { const h = heroSave(); if (!h.gear[slot] || save.stash.length >= stashSize()) return; save.stash.push(h.gear[slot]); h.gear[slot] = null; writeSave(); playSound('take'); hooks.gear(); draw(); },
-  salvage(id) { const i = save.stash.findIndex((k) => k.id === id); if (i < 0) return; const [it] = save.stash.splice(i, 1); for (const [k, n] of Object.entries(RARITY[it.rarity].salvage)) save.bag[k] += n; picked = null; writeSave(); playSound('anvil'); draw(); },
-  skill(k) { const h = heroSave(); if (!h.points) return; h.points--; h.skills[k]++; writeSave(); playSound('level'); hooks.gear(); draw(); },
-  switch: (id) => { closePanel(); hooks.switch(id); }, bless: (id) => { const b = args.find((k) => k.id === id); closePanel(); hooks.bless(b); },
+  salvage(id, b) { const i = save.stash.findIndex((k) => k.id === id); if (i < 0) return; const spot = b.getBoundingClientRect(), [it] = save.stash.splice(i, 1); for (const [k, n] of Object.entries(RARITY[it.rarity].salvage)) save.bag[k] += n; picked = null; writeSave(); playSound('burst'); draw(); burst({ x: spot.left + spot.width / 2, y: spot.top }, '#ff7a2a', 40, 0.9, 'ember'); },
+  skill(k) { const h = heroSave(); if (!h.points) return; h.points--; h.skills[k]++; writeSave(); playSound('level'); hooks.gear(); draw(); const r = $(`.rune[data-v="${k}"]`); burst(r, '#8fd8ff', 44, 1, 'star'); pop(r, 1.2); },
+  switch: (id) => { closePanel(); hooks.switch(id); },
+  bless(id, b) { armed = Infinity; const gift = args.find((k) => k.id === id); b.classList.add('taken'); root.classList.add('chosen'); playSound('level'); burst(b, '#8fffc0', 60, 1.2, 'star'); setTimeout(() => { closePanel(); hooks.bless(gift); }, 520); },
 };
-function act(b) { if (performance.now() < armed) return; const what = b.dataset.do; if (!/build|reforge|equip|salvage|skill|bless/.test(what)) playSound('click'); ACTS[what](b.dataset.v); }
+function act(b) { if (performance.now() < armed) return; const what = b.dataset.do; if (what === 'close' || what === 'done') playSound('click'); ACTS[what](b.dataset.v, b); }
 
 function draw() {
-  const at = $('.scroll'), y = at ? at.scrollTop : 0, was = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset : null, mark = was && [was.do, was.v];
-  root.innerHTML = VIEWS[current](); if ($('.scroll')) $('.scroll').scrollTop = y;
+  const pane = $('.scroll'), y = pane ? pane.scrollTop : 0, was = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset : null, mark = was && [was.do, was.v];
+  root.innerHTML = VIEWS[current](args, picked); if ($('.scroll')) $('.scroll').scrollTop = y;
   if (controls.mode === 'touch') return;
   const all = choices(), same = mark && all.find((b) => b.dataset.do === mark[0] && b.dataset.v === mark[1]);
-  const first = same || root.querySelector('.main:not(:disabled)') || all.find((b) => !b.classList.contains('x')) || all[0]; if (first) first.focus({ preventScroll: true });
+  const first = same || $('.main:not(:disabled)') || all.find((b) => !b.classList.contains('x')) || all[0]; if (first) first.focus({ preventScroll: true });
 }
-const choices = () => [...root.querySelectorAll('button:not(:disabled)')];
+const choices = () => $$('button:not(:disabled)');
 
 /** Moves the highlight to the nearest button in a direction. */
 function shift(dx, dy) {

@@ -9,7 +9,7 @@ export const MAX_LEVEL = 20, MAX_WEAPON = 10, MAX_DEPTH = 10, TIRED = 60;
 
 const freshHero = () => ({ level: 1, xp: 0, points: 0, skills: { might: 0, vigor: 0, cunning: 0, haste: 0 }, fatigue: 0, weapon: 0, gear: { weapon: null, armor: null, relic: null } });
 const fresh = () => ({
-  version: VERSION, active: 'knight', depth: 1, best: 1, runs: 0, extracted: 0, slain: 0, bossKills: 0,
+  version: VERSION, active: 'knight', depth: 1, best: 1, runs: 0, extracted: 0, slain: 0, bossKills: 0, hauled: 0, kills: {}, trophies: [],
   bag: { iron: 0, stone: 0, ember: 0, heart: 0 }, stash: [], base: { forge: 1, vault: 1, shrine: 1, hearth: 1 },
   heroes: Object.fromEntries(HERO_IDS.map((id) => [id, freshHero()])),
 });

@@ -27,7 +27,8 @@
 - Keep modules small and focused (under ~300 lines each): split systems (`loot.js`, `inventory.js`, `enemies.js`, `dungeon.js`, `save.js`, `audio.js`, etc.) as needed.
 - Reuse existing helpers (`scene`, `camera`, `controls`, `audio`) instead of duplicating logic.
 - **Current Files** (always list exact exports so files don't need to be re-read):
-  - `index.html` / `styles.css` — canvas, touch buttons, HUD, hero select, `#panel` menus, `#fade`, "You have fallen" screen, sound/pause/FPS buttons, loading screen, importmap, early `window.__errors` capture.
+  - `menus.css` — fonts, icons, station frames and surfaces, all menu layouts, and the look of the HUD, touch buttons and hero cards.
+  - `index.html` / `styles.css` — canvas, touch buttons, HUD, hero select, `#panel` menus, `#fx` spark layer, `#fade`, "You have fallen" screen, sound/pause/FPS buttons, loading screen, importmap, early `window.__errors` capture.
   - `main.js` — loads assets, runs the frame loop; menus pause the world (no exports).
   - `game.js` — the loop between refuge and crypt: `initGame(heroes), openStation(name), enterRefuge(hero), pause(), updateGame(dt)`; banks or loses the pack, XP, fatigue, hero switching.
   - `save.js` — `save, loadSave(), writeSave(), heroSave(id), addXp(id, n), xpNeeded(level), applyFatigue(id, areas, died), isTired(id), canPay(cost), pay(cost), stationCost(n), weaponCost(n), weaponCap(), packSize(), stashSize(), flaskCount(), flaskHeal()`, constants `HERO_IDS, MATERIALS, STATIONS, MAX_LEVEL, MAX_WEAPON, MAX_DEPTH, MAX_STATION, TIRED`; `localStorage` key `ex.save`.
@@ -36,13 +37,20 @@
   - `blessings.js` — `BLESSINGS, threeBlessings(taken)` (run-long gifts from chests).
   - `abilities.js` — `initAbilities(), setAbilities(set, power), hasAbility(id), onDodge(x, z), onSlain(foe), updateAbilities(dt), restAbilities()`
   - `run.js` — one trip: `run, initRun(notify), startRun(depth), endRun(), drinkFlask(), updateRun(dt), refreshRunHud(), bestDepth()`; wave lists per area in `FIGHTS`.
-  - `panels.js` — `isPanelOpen(), initPanels(callbacks), openPanel(name, data), closePanel(), updatePanel()`; views: `descend, forge, vault, shrine, hearth, blessing, result, pause`.
+  - `views.js` — `VIEWS` (HTML for each menu), `itemCard(it, against), portrait(id), heroDef(id), esc(s)`
+  - `icons.js` — `icon(name, cls), itemIcon(it), slotIcon(slot), SKILL_ICONS`; the sheet order is in `ORDER`.
+  - `uifx.js` — `burst(from, color, n, force, kind), shake(el), pop(el), countUp(el, to, ms, tick), sequence(steps), stopSequence(), updateFx(dt)`
+  - `panels.js` — `isPanelOpen(), isStation(), initPanels(callbacks), openPanel(name, data), closePanel(), updatePanel()`; views: `descend, forge, vault, shrine, hearth, blessing, result, pause`.
   - `ground.js` — `colliders, floors, interactables, addCollider(), addFloor(), addRoundFloor(), addGap(), detour(from, to, out), resolveCollisions(pos, radius)`
-  - `kit.js` — building pieces: `loadKit(manager), beginArea(x, z, reach), endArea(), areaGroup(), cullAreas(), put(), block(), paving(), roundPaving(), seal(), wall(), parapet(), pillar(), brazier(), banner(), pile(), candles(), prop(name), rnd(), Q, areas, materials, textures`
-  - `refuge.js` — home base: `REST_SPOTS, START, buildRefuge(open), dressRefuge(), updateRefuge(dt)`
+  - `kit.js` — building pieces: `loadKit(manager), beginArea(x, z, reach), endArea(), areaGroup(), cullAreas(), put(), block(), paving(), roundPaving(), seal(), wall(), parapet(), pillar(), brazier(), banner(), pile(), candles(), prop(name), subArea(), backTo(group), rnd(), Q, areas, materials, textures`
+  - `hideout.js` — furnishings, tents, rugs, string lights, trophies and hoard: `HEARTH, CORNERS, TROPHIES, rug(...), furnish(tier), dressHideout()`
+  - `training.js` — `buildYard(), updateYard(dt, home)` (straw dummies you can hit).
+  - `pet.js` — `loadPet(manager), updatePet(dt, home)` (Biscuit the fox).
+  - `talk.js` — `lineFor(id, hero, save)` (what resting heroes say).
+  - `refuge.js` — home base stations: `REST_SPOTS, START, buildRefuge(open), dressRefuge(), updateRefuge(dt)`
   - `crypt.js` — the five areas: `AREAS, CRYPT_START, areaAt(x, z, margin), buildCrypt(), updateCrypt(dt, x, z), openAllGates()`
   - `fixtures.js` — `Portal, Gate, Chest`
-  - `world.js` — `canvas, renderer, scene, camera, heroLight, viewFocus, SCREEN_UP, SCREEN_RIGHT, resize(), lowerResolution(), setPull(k), shakeCamera(amount), updateCamera(dt, target, velocity, snap), updateSelectCamera(dt, target, snap)`
+  - `world.js` — `canvas, renderer, scene, camera, heroLight, viewFocus, SCREEN_UP, SCREEN_RIGHT, resize(), lowerResolution(), setPull(k), setWarmth(k), updateShowcase(dt, target, share), shakeCamera(amount), updateCamera(dt, target, velocity, snap), updateSelectCamera(dt, target, snap)`
   - `controls.js` — `controls {mode, moveX, moveY, pointerX, pointerY, block}, consume(action), clearPresses(), initControls(canvas), updateControls(dt)`; actions: `attack`, `dodge`, `jump`, `interact`, `flask`, `back`. Gamepad: stick or D-pad moves, A jump/confirm, B or RB dodge/back, X or RT attack, LB or LT block, Y interact, stick click flask, Start pause.
   - `heroes.js` — `HEROES` (per-hero stats, `hp`, attacks: `combo`, `dash`, `counter`, `air`; trail colors, cape), `loadHeroes(manager)`; each hero: `{def, root, bones, blades, cape, mixer, current, holding, play(), playHalf(), idle(), update(dt)}`.
   - `player.js` — `player {position, velocity, yaw, state, nearby, hero}, setPlayerHero(hero), applyGear(hero), movePlayer(x, z, yaw), updatePlayer(dt)`; states: `move`, `attack`, `dodge`, `block`, `jump`, `knocked`, `dead`.
@@ -51,7 +59,7 @@
   - `monsters.js` — `loadMonsters(manager), spawnFoe(kind, x, z, power, {trait, health}), setAggression(n, tough), updateMonsters(dt), clearMonsters()`; each foe: `{def, position, hp, state, trait, phase, active, targetable, spawn(), hurt(), parried(), freeze(), begin(attack)}`.
   - `brains.js` — `TRAITS` (elites), `ENTRY` (arrivals), `SPECIAL` (attack events beyond swinging), `remember(x, z), forgetGraves()`
   - `hazards.js` — `initHazards(), warnCircle(), warnCone(), warnLine(), shockwave(), flourish(), column(), blast(), shoot(), venomPool(), spit(), eruption(), cancelWarnings(owner), clearHazards(), updateHazards(dt)`
-  - `hud.js` — `showNumber(x, y, z, text, kind), setCombo(hits), flashHurt(heavy), showBanner(title, sub), showToast(text, color), setRunHud(run, areas, pack), updateHud(dt, vitals, foes)`
+  - `hud.js` — `showNumber(x, y, z, text, kind), setCombo(hits), flashHurt(heavy), showBanner(title, sub), showToast(text, color), setRunHud(run, areas, pack), say(id, name, line, x, y, z, seen), hushAll(), updateHud(dt, vitals, foes)`
   - `select.js` — `isSelecting(), initSelect(heroes, onEnter), openSelect(), updateSelect(dt, snap)`
   - `cape.js` — `Cape(hero, {color, top, length, w0, w1})` with `mesh, reset(), update(dt)` (cloth simulation held to the hero's back).
   - `trail.js` — `initTrails(manager), placeFissure(x, z, size, turn), crackFloor(x, z, size, color), setTrailColors(colors), traceBlades(blades, cutting), updateTrails(dt)`
@@ -59,7 +67,7 @@
   - `audio.js` — `unlockAudio(), playSound(name), cycleSound(), soundLevel(), musicBus()`; names are the keys of `SOUNDS`.
   - `music.js` — `setMood(name, heat), updateMusic()`; moods: `refuge, crypt, fight, boss, victory`.
   - `debug.js` — `initDebug(), updateDebug(dt)`; the button always shows live FPS, tap for details.
-  - `assets/` — heroes (`knight, warden, huntress`), one `.glb` per monster, `props.glb`, `moves.glb` and `more_moves.glb` (shared human clips; `m_` monster-only, `h_` hero-only), `widow_moves.glb`, and `.webp` textures. All CC0 or made for this game, see `assets/CREDITS.md`.
+  - `assets/` — heroes (`knight, warden, huntress`), one `.glb` per monster, `props.glb`, `home.glb` (furniture, trophies), `fox.glb`, `icons.webp`, `portrait_*.webp`, `ui_*.webp` (menu frames and surfaces), `font_*.woff2`, `moves.glb` and `more_moves.glb` (shared human clips; `m_` monster-only, `h_` hero-only), `widow_moves.glb`, and `.webp` textures. All CC0 or made for this game, see `assets/CREDITS.md`.
 
 ## 60 FPS Performance & Guardrails
 - **Renderer Caps:** `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))`, `antialias: false`, `powerPreference: 'high-performance'`. Max 1 shadow-casting directional light (`1024x1024` shadow map max) and no heavy post-processing.

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { camera } from './world.js';
+import { icon } from './icons.js';
 
 // Health bars, damage numbers, combo counter and banners. Elements are made once and reused.
 const $ = (id) => document.getElementById(id);
-const layer = $('floaters'), fill = $('hp-fill'), ghost = $('hp-ghost'), hpText = $('hp-text'), hurtEl = $('hurt');
+const layer = $('floaters'), fill = $('hp-fill'), ghost = $('hp-ghost'), hpText = $('hp-text'), barEl = $('hp'), hurtEl = $('hurt');
 const comboEl = $('combo'), bannerEl = $('banner'), bossEl = $('boss');
 const numbers = [], bars = [], v = new THREE.Vector3();
 let nextNumber = 0, shownHp = -1, shownMax = 0, ghostHp = 1, bannerTime = 0, hurtTime = 0, comboPop = 0, shownBoss = null;
@@ -47,20 +48,28 @@ let toastTime = 0;
 /** A line of news near the bottom: something picked up, a level gained. */
 export function showToast(text, color = '') { toastEl.textContent = text; toastEl.style.color = color; toastTime = 2.4; }
 
-const COLORS = { iron: '#a9b4c4', stone: '#7f93b5', ember: '#ff8a3a', heart: '#4fe39a' };
 /** Where you are, what you carry and how many flasks are left. Pass null outside a run. */
 export function setRunHud(run, areas, pack) {
   runEl.hidden = !run; flaskBtn.hidden = !run; if (!run) return;
   const pips = areas.map((a, i) => `<i class="${i < run.cleared ? 'done' : i === run.area && run.fighting ? 'now' : ''}${i === 4 ? ' last' : ''}"></i>`).join('');
-  runEl.innerHTML = `<div class="track">${pips}<span>Depth ${run.depth}</span></div><div class="carry">${Object.entries(pack.bag).filter(([, n]) => n).map(([k, n]) => `<span style="--c:${COLORS[k]}"><i></i>${n}</span>`).join('')}${pack.items.length ? `<span class="finds">${pack.items.length} find${pack.items.length > 1 ? 's' : ''}</span>` : ''}</div><div class="flasks">${'<i></i>'.repeat(run.flasks)}<span>${run.flasks ? '' : 'No flasks'}</span></div>`;
+  runEl.innerHTML = `<div class="track">${pips}<span>Depth ${run.depth}</span></div><div class="carry">${Object.entries(pack.bag).filter(([, n]) => n).map(([k, n]) => `<span class="mat">${icon(k)}<b>${n}</b></span>`).join('')}${pack.items.length ? `<span class="mat">${icon('crown')}<b>${pack.items.length}</b></span>` : ''}</div><div class="flasks">${icon('flask').repeat(run.flasks)}<span>${run.flasks ? '' : 'No flasks'}</span></div>`;
   flaskBtn.dataset.n = run.flasks; flaskBtn.classList.toggle('out', !run.flasks);
 }
+const voices = new Map();
+/** A name, and sometimes a line of speech, floating over someone at home. */
+export function say(id, name, line, x, y, z, seen) {
+  let v2 = voices.get(id); if (!v2) { const el = document.createElement('div'); el.className = 'say'; el.innerHTML = '<b></b><span></span>'; layer.append(el); v2 = { el, name: '', line: '' }; voices.set(id, v2); }
+  const show = seen && project(x, y, z); v2.el.style.opacity = show ? 1 : 0; if (!show) return;
+  if (v2.name !== name) { v2.name = name; v2.el.firstChild.textContent = name; } if (v2.line !== line) { v2.line = line; v2.el.lastChild.textContent = line; }
+  v2.el.style.transform = `translate(${v.x}px, ${v.y}px) translate(-50%, -100%)`;
+}
+export function hushAll() { for (const k of voices.values()) k.el.style.opacity = 0; }
 /** Damage reads differently for elites: their bar takes the colour of their trait. */
 const TRAIT_BAR = { swift: '#4fb4ff', molten: '#ff8a2a', warded: '#b47bff', vampiric: '#ff3a4a' };
 
 export function updateHud(dt, vitals, foes) {
   const hp = vitals.hp / vitals.max;
-  if (hp !== shownHp || vitals.max !== shownMax) { shownHp = hp; shownMax = vitals.max; fill.style.transform = `scaleX(${hp})`; hpText.textContent = `${Math.ceil(vitals.hp)} / ${vitals.max}`; }
+  if (hp !== shownHp || vitals.max !== shownMax) { shownHp = hp; shownMax = vitals.max; barEl.classList.toggle('low', hp < 0.3 && hp > 0); fill.style.transform = `scaleX(${hp})`; hpText.textContent = `${Math.ceil(vitals.hp)} / ${vitals.max}`; }
   ghostHp = hp > ghostHp ? hp : Math.max(hp, ghostHp - dt * 0.45);
   ghost.style.transform = `scaleX(${ghostHp})`;
   fill.classList.toggle('venomed', vitals.poison > 0);
@@ -92,6 +101,6 @@ export function updateHud(dt, vitals, foes) {
     const tone = foe.trait ? TRAIT_BAR[foe.trait] : ''; if (b.tone !== tone) { b.tone = tone; b.inner.style.background = tone; b.el.classList.toggle('elite', !!tone); }
     if (b.shown !== part) { b.shown = part; b.inner.style.transform = `scaleX(${part})`; }
   }
-  if (boss !== shownBoss) { shownBoss = boss; bossEl.hidden = !boss; if (boss) bossEl.children[0].textContent = boss.def.name; }
+  if (boss !== shownBoss) { shownBoss = boss; bossEl.hidden = !boss; if (boss) { bossEl.children[0].textContent = boss.def.name; bossEl.classList.toggle('phased', !!boss.def.phases); } }
   if (boss) bossEl.children[1].firstElementChild.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp)})`;
 }

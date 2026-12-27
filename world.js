@@ -20,7 +20,7 @@ const DISTANCE = 15.2;
 export const SCREEN_UP = new THREE.Vector3(-Math.SQRT1_2, 0, -Math.SQRT1_2);
 export const SCREEN_RIGHT = new THREE.Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);
 
-scene.add(new THREE.HemisphereLight(0x5f8ccc, 0x1c1a20, 1.05));
+const sky = new THREE.HemisphereLight(0x5f8ccc, 0x1c1a20, 1.05); scene.add(sky);
 const moon = new THREE.DirectionalLight(0x9cc4ff, 2.1);
 moon.position.set(-9, 17, 1);
 moon.castShadow = true;
@@ -36,21 +36,27 @@ scene.add(heroLight);
 
 // A tiny made-up sky so steel and bronze have something to reflect.
 {
-  const sky = new THREE.Scene();
-  sky.background = new THREE.Color(0x0a1322);
+  const dome = new THREE.Scene();
+  dome.background = new THREE.Color(0x0a1322);
   const panel = (color, power, x, y, z, size) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) }));
-    m.position.set(x, y, z); sky.add(m);
+    m.position.set(x, y, z); dome.add(m);
   };
   panel(0x7fb0ff, 9, -6, 7, -3, 2.4); panel(0xffa050, 7, 6, 2, 4, 1.6); panel(0x5570a0, 3, 3, 6, 6, 2);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(sky, 0.04).texture;
+  scene.environment = pmrem.fromScene(dome, 0.04).texture;
   scene.environmentIntensity = 0.85;
   pmrem.dispose();
 }
 
 /** The point on the floor the camera is following. */
 export const viewFocus = new THREE.Vector3();
+/** 0 is the cold crypt; 1 is the refuge, where firelight wins over the moon. */
+export function setWarmth(k) {
+  sky.color.setHex(0x5f8ccc).lerp(tone.setHex(0xb08a72), k); sky.groundColor.setHex(0x1c1a20).lerp(tone.setHex(0x3a2016), k); sky.intensity = 1.05 + k * 0.5;
+  moon.color.setHex(0x9cc4ff).lerp(tone.setHex(0xffd2a6), k * 0.8); moon.intensity = 2.1 - k * 0.75; scene.fog.color.setHex(0x081120).lerp(tone.setHex(0x140b08), k); scene.background.setHex(0x04070c).lerp(tone.setHex(0x090504), k);
+}
+const tone = new THREE.Color();
 const focus = viewFocus, wanted = new THREE.Vector3();
 const lookAt = new THREE.Vector3(), eye = new THREE.Vector3();
 let pull = 1;
@@ -103,7 +109,18 @@ export function updateCamera(dt, target, velocity, snap = false) {
     camera.position.x += Math.sin(clock * 91) * shake;
     camera.position.y += Math.sin(clock * 77) * shake;
   }
+  if (blend.left > 0) { blend.left = snap ? 0 : Math.max(0, blend.left - dt); blend.shown = false; const f = (blend.left / 0.4) ** 2; camera.position.lerp(blend.eye, f); camera.quaternion.slerp(blend.turn, f); } // ease back out of a menu
   moveMoon(focus.x, focus.z);
+}
+
+const blend = { eye: new THREE.Vector3(), turn: new THREE.Quaternion(), left: 0 }, side = new THREE.Vector3();
+/** Close view of the hero for menus. The hero stands `share` of the way across the screen, clear of the menu. */
+export function updateShowcase(dt, target, share) {
+  const back = 6.1 * Math.max(1, 1.25 / camera.aspect), k = 1 - Math.exp(-7 * dt), wide = back * 0.4987 * camera.aspect;
+  side.copy(SCREEN_RIGHT).multiplyScalar(camera.aspect > 1.2 ? (0.5 - share) * wide : 0);
+  wanted.copy(target).add(side); wanted.y = 1.0; eye.set(wanted.x + back * 0.68, 2.0, wanted.z + back * 0.68);
+  if (!blend.shown) { lookAt.copy(focus); blend.shown = true; }
+  lookAt.lerp(wanted, k); camera.position.lerp(eye, k); camera.lookAt(lookAt); moveMoon(target.x, target.z); blend.left = 0.4; blend.eye.copy(camera.position); blend.turn.copy(camera.quaternion);
 }
 
 /** Low, close view for the hero select screen: looks at `target` from the south-east. */

@@ -19,10 +19,14 @@ export let materials, textures;
 /** Starts a new area; everything placed until endArea() belongs to it. */
 export function beginArea(x, z, reach) { group = new THREE.Group(); scene.add(group); batches = {}; areas.push({ group, x, z, reach }); return group; }
 export const areaGroup = () => group;
+/** Starts a set of pieces inside the current area that can be shown or hidden together. Finish with endArea(), then backTo(). */
+let waiting = null;
+export function subArea() { waiting = batches; batches = {}; const inner = new THREE.Group(); group.add(inner); group = inner; return inner; }
+export function backTo(outer) { group = outer; batches = waiting; }
 export function endArea() {
   for (const [name, list] of Object.entries(batches)) {
     const [geometry, material] = kinds[name], mesh = new THREE.InstancedMesh(geometry, materials[material], list.length);
-    list.forEach(([m, shade], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, tint.setScalar(shade)); });
+    list.forEach(([m, shade], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, shade > 4 ? tint.setHex(shade) : tint.setScalar(shade)); });
     mesh.castShadow = name !== 'strip' && name !== 'stud'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
     group.add(mesh);
   }
@@ -32,10 +36,10 @@ export function cullAreas() { for (const a of areas) a.group.visible = Math.hypo
 
 export async function loadKit(manager) {
   const loader = new THREE.TextureLoader(manager), tex = textures = {};
-  const props = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync('./assets/props.glb');
-  await Promise.all(['floor_color', 'floor_normal', 'floor_orm', 'rock_color', 'rock_normal', 'seal'].map(async (n) => {
+  const models = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder), props = Promise.all(['props', 'home'].map((n) => models.loadAsync(`./assets/${n}.glb`)));
+  await Promise.all(['floor_color', 'floor_normal', 'floor_orm', 'rock_color', 'rock_normal', 'seal', 'ui_wood'].map(async (n) => {
     const t = tex[n] = await loader.loadAsync(`./assets/${n}.webp`);
-    if (/color|seal/.test(n)) t.colorSpace = THREE.SRGBColorSpace;
+    if (/color|seal|wood/.test(n)) t.colorSpace = THREE.SRGBColorSpace;
     if (n !== 'seal') t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (/floor/.test(n)) t.anisotropy = 8;
   }));
@@ -45,19 +49,21 @@ export async function loadKit(manager) {
     bronze: new THREE.MeshStandardMaterial({ map: tex.rock_color, color: 0xffa95c, metalness: 0.85, roughness: 0.4 }),
     iron: new THREE.MeshStandardMaterial({ color: 0x3a3f4a, metalness: 0.8, roughness: 0.55 }),
     clay: new THREE.MeshStandardMaterial({ map: tex.rock_color, color: 0xb08a72, roughness: 0.8 }),
+    deck: new THREE.MeshStandardMaterial({ map: tex.ui_wood, roughness: 0.8, color: new THREE.Color(3.4, 3.1, 2.8) }), bulb: new THREE.MeshBasicMaterial({ color: 0xffc46a, toneMapped: false }),
     wax: new THREE.MeshStandardMaterial({ color: 0xcfc2a0, roughness: 0.7, emissive: 0x4a2408 }),
     floor: new THREE.MeshStandardMaterial({ map: tex.floor_color, normalMap: tex.floor_normal, roughnessMap: tex.floor_orm, color: 0x9aa0aa, vertexColors: true }),
+    flags: new THREE.MeshStandardMaterial({ map: tex.floor_color, normalMap: tex.floor_normal, roughnessMap: tex.floor_orm, color: 0xe0b48c, vertexColors: true }),
     seal: new THREE.MeshStandardMaterial({ map: tex.seal, color: 0xa58a68, opacity: 0.8, transparent: true, metalness: 0.85, roughness: 0.42, polygonOffset: true, polygonOffsetFactor: -1, depthWrite: false }),
   };
   kinds = shapes();
-  (await props).scene.traverse((o) => { if (o.isMesh) { const g = o.geometry; o.updateWorldMatrix(true, false); if (!o.matrixWorld.equals(new THREE.Matrix4())) { for (const k of ['position', 'normal']) g.attributes[k] = floats(g.attributes[k]); g.applyMatrix4(o.matrixWorld); } kinds[o.name || o.parent.name] = [g, /skull|giant|bones/.test(o.name || o.parent.name) ? 'bone' : /chest|lid|bed|anvil/.test(o.name || o.parent.name) ? 'wood' : 'carved']; } });
+  for (const file of await props) file.scene.traverse((o) => { if (o.isMesh) { const g = o.geometry; o.updateWorldMatrix(true, false); if (!o.matrixWorld.equals(new THREE.Matrix4())) { for (const k of ['position', 'normal']) g.attributes[k] = floats(g.attributes[k]); g.applyMatrix4(o.matrixWorld); } kinds[o.name || o.parent.name] = [g, /skull|giant|bones/.test(o.name || o.parent.name) ? 'bone' : /statue|spike/.test(o.name || o.parent.name) ? 'carved' : 'wood']; } });
 }
 /** Packed model data back to plain numbers, so it can be moved about. */
 function floats(a) { const out = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { out[i * 3] = a.getX(i); out[i * 3 + 1] = a.getY(i); out[i * 3 + 2] = a.getZ(i); } return new THREE.BufferAttribute(out, 3); }
 /** A single, movable copy of a prop. */
 export function prop(name) { const [g, m] = kinds[name], mesh = new THREE.Mesh(g, materials[m]); mesh.castShadow = mesh.receiveShadow = true; return mesh; }
 
-/** Queues one copy of a shape. */
+/** Queues one copy of a shape. `shade` is a brightness, or a hex colour to dye it. */
 export function put(kind, x, y, z, sx, sy, sz, turn = 0, tiltX = 0, tiltZ = 0, shade = 1) {
   dummy.position.set(x, y, z); dummy.rotation.set(tiltX, turn, tiltZ); dummy.scale.set(sx, sy, sz); dummy.updateMatrix();
   (batches[kind] = batches[kind] || []).push([dummy.matrix.clone(), shade]);
@@ -81,19 +87,19 @@ function shapes() {
     bowl: [lathe([[0.02, 0], [0.2, 0.02], [0.4, 0.16], [0.5, 0.36], [0.54, 0.38], [0.52, 0.42], [0.44, 0.36], [0.1, 0.24]], 14), 'bronze'],
     leg: [new THREE.CylinderGeometry(0.03, 0.045, 1, 6), 'bronze'], bar: [new THREE.CylinderGeometry(0.045, 0.045, 1, 6), 'iron'],
     urn: [lathe([[0.001, 0], [0.16, 0], [0.27, 0.18], [0.3, 0.36], [0.22, 0.54], [0.13, 0.6], [0.17, 0.68], [0.12, 0.66]], 12), 'clay'],
-    candle: [new THREE.CylinderGeometry(0.045, 0.055, 1, 7), 'wax'],
+    candle: [new THREE.CylinderGeometry(0.045, 0.055, 1, 7), 'wax'], bulb: [new THREE.SphereGeometry(0.055, 8, 6), 'bulb'], cord: [new THREE.CylinderGeometry(0.012, 0.012, 1, 4), 'iron'],
   };
 }
 
 export const block = (...a) => put(`block${Math.floor(rnd(0, 3))}`, ...a);
 
 /** Flat stone floor. The pattern lines up between rooms. */
-export function paving(minX, maxX, minZ, maxZ, y = 0) {
+export function paving(minX, maxX, minZ, maxZ, y = 0, surface = materials.floor) {
   const g = new THREE.PlaneGeometry(maxX - minX, maxZ - minZ, Math.ceil(maxX - minX), Math.ceil(maxZ - minZ)).rotateX(-Q).translate((minX + maxX) / 2, y, (minZ + maxZ) / 2);
-  return lay(g);
+  return lay(g, surface);
 }
 export function roundPaving(x, z, r) { return lay(new THREE.RingGeometry(0.01, r, 48, 14).rotateX(-Q).translate(x, 0, z)); }
-function lay(g) {
+function lay(g, surface = materials.floor) {
   const p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 6.4, -p.getZ(i) / 6.4);
   const shade = new Float32Array(p.count * 3); // damp, soot and wear, so no two stretches of floor look alike
@@ -102,7 +108,7 @@ function lay(g) {
     shade[i * 3] = k * (1 + n * 0.06); shade[i * 3 + 1] = k; shade[i * 3 + 2] = k * (1 - n * 0.05);
   }
   g.setAttribute('color', new THREE.BufferAttribute(shade, 3));
-  const m = new THREE.Mesh(g, materials.floor); m.receiveShadow = true; group.add(m); return m;
+  const m = new THREE.Mesh(g, surface); m.receiveShadow = true; group.add(m); return m;
 }
 export function seal(x, z, size) { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Q), materials.seal); m.position.set(x, 0.006, z); m.rotation.y = Math.PI / 4; m.receiveShadow = true; group.add(m); }
 

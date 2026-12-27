@@ -15,8 +15,8 @@ const orbs = [], gear = [], spot = new THREE.Vector3();
 let time = 0;
 
 /** What this run has gathered so far. Lost on death, kept if you extract. */
-export const pack = { bag: { iron: 0, stone: 0, ember: 0, heart: 0 }, items: [], xp: 0, slain: 0 };
-export function emptyPack() { for (const k in pack.bag) pack.bag[k] = 0; pack.items.length = 0; pack.xp = 0; pack.slain = 0; }
+export const pack = { bag: { iron: 0, stone: 0, ember: 0, heart: 0 }, items: [], xp: 0, slain: 0, kills: {} };
+export function emptyPack() { for (const k in pack.bag) pack.bag[k] = 0; pack.items.length = 0; pack.xp = 0; pack.slain = 0; pack.kills = {}; }
 
 const beamMaterial = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { tint: { value: new THREE.Color() }, t: { value: 0 } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',

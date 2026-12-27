@@ -243,10 +243,10 @@ const STATES = {
 };
 
 function findNearby() {
-  player.nearby = null;
+  player.nearby = null; let best = 1; // the closest thing wins when several are in reach
   for (let i = 0; i < interactables.length; i++) {
     const t = interactables[i]; if (t.on === false) continue;
-    if (Math.hypot(t.x - player.position.x, t.z - player.position.z) < t.range) player.nearby = t;
+    const near = Math.hypot(t.x - player.position.x, t.z - player.position.z) / t.range; if (near < best) { best = near; player.nearby = t; }
   }
   if (player.nearby && player.state === 'move' && consume('interact')) player.nearby.use();
 }

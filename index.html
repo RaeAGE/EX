@@ -10,6 +10,7 @@
 <title>EX</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="menus.css">
 <script>
 // Classic script so failures are caught even when the modules never load.
 window.__errors = [];
@@ -47,7 +48,7 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
 </div>
 
 <div id="hud" hidden>
-  <div id="vitals"><b id="hero-name"></b><div id="hp"><i id="hp-ghost"></i><i id="hp-fill"></i><span id="hp-text"></span></div></div>
+  <div id="vitals"><span id="face"><b></b></span><b id="hero-name"></b><div id="hp"><i id="hp-ghost"></i><i id="hp-fill"></i><span id="hp-text"></span></div></div>
   <div id="run" hidden></div>
   <div id="boss" hidden><b></b><div><i></i></div></div>
   <div id="combo" hidden><b></b> hits</div>
@@ -59,6 +60,7 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
 <div id="fallen" hidden><h2>You have fallen</h2></div>
 <div id="fade"></div>
 <div id="panel" hidden></div>
+<canvas id="fx"></canvas>
 
 <div id="prompt" hidden></div>
 <div id="keys" hidden><b>WASD</b> move <b>Left click</b> swing <b>Right click</b> block <b>Space</b> jump <b>Shift</b> dodge <b>E</b> use <b>Q</b> flask <b>Esc</b> pause <b>F</b> fullscreen</div>
