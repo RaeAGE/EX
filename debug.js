@@ -1,19 +1,21 @@
 import { renderer, canvas } from './world.js';
 import { controls } from './controls.js';
 
-// Corner readout: tap FPS (or press the ` key) to show it. Opens itself on an error.
-const panel = document.getElementById('debug');
+// The corner button always shows the live frame rate; tap it (or press the ` key) for details.
+const panel = document.getElementById('debug'), button = document.getElementById('debug-toggle');
 let frames = 0, elapsed = 0, worst = 0, seenErrors = 0;
 
 export function initDebug() {
   const toggle = () => { panel.hidden = !panel.hidden; };
-  document.getElementById('debug-toggle').addEventListener('click', (e) => { toggle(); e.currentTarget.blur(); });
+  // pointerup rather than click: Safari can swallow clicks while touches are being held back.
+  button.addEventListener('pointerup', (e) => { e.preventDefault(); toggle(); button.blur(); });
   addEventListener('keydown', (e) => { if (e.code === 'Backquote') toggle(); });
 }
 
 export function updateDebug(dt) {
   frames++; elapsed += dt; worst = Math.max(worst, dt);
   if (elapsed < 0.5) return;
+  button.textContent = `${Math.round(frames / elapsed)} FPS`;
   const errors = window.__errors;
   if (errors.length > seenErrors) { seenErrors = errors.length; panel.hidden = false; }
   if (!panel.hidden) {

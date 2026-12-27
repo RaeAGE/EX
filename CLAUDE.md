@@ -27,20 +27,26 @@
 - Keep modules small and focused (under ~300 lines each): split systems (`loot.js`, `inventory.js`, `enemies.js`, `dungeon.js`, `save.js`, `audio.js`, etc.) as needed.
 - Reuse existing helpers (`scene`, `camera`, `controls`, `audio`) instead of duplicating logic.
 - **Current Files** (always list exact exports so files don't need to be re-read):
-  - `index.html` / `styles.css` — canvas, touch buttons, hero select, prompt, FPS readout, loading screen, importmap, early `window.__errors` capture.
-  - `main.js` — loads assets, runs the frame loop, switches between hero select and play (no exports).
+  - `index.html` / `styles.css` — canvas, touch buttons, HUD, hero select, "You have fallen" screen, FPS readout, loading screen, importmap, early `window.__errors` capture.
+  - `main.js` — loads assets, runs the frame loop, switches between hero select, play and fallen (no exports).
   - `world.js` — `canvas, renderer, scene, camera, heroLight, SCREEN_UP, SCREEN_RIGHT, resize(), lowerResolution(), shakeCamera(amount), updateCamera(dt, target, velocity, snap), updateSelectCamera(dt, target, snap)`
-  - `controls.js` — `controls {mode, moveX, moveY, pointerX, pointerY, block}, consume(action), initControls(canvas), updateControls(dt)`; actions: `attack`, `dodge`, `interact`.
-  - `heroes.js` — `HEROES` (per-hero stats, combo timings, trail colors, cape), `loadHeroes(manager)`; each hero: `{def, root, bones, blades, cape, mixer, current, holding, play(), playHalf(), idle(), update(dt)}`.
-  - `player.js` — `player {position, velocity, yaw, state, nearby, hero}, setPlayerHero(hero), updatePlayer(dt)`; states: `move`, `attack`, `dodge`, `block`.
+  - `controls.js` — `controls {mode, moveX, moveY, pointerX, pointerY, block}, consume(action), clearPresses(), initControls(canvas), updateControls(dt)`; actions: `attack`, `dodge`, `jump`, `interact`. Gamepad: stick or D-pad moves, A jump/confirm, B or RB dodge, X or RT attack, LB or LT block, Y interact.
+  - `heroes.js` — `HEROES` (per-hero stats, `hp`, attacks: `combo`, `dash`, `counter`, `air`; trail colors, cape), `loadHeroes(manager)`; each hero: `{def, root, bones, blades, cape, mixer, current, holding, play(), playHalf(), idle(), update(dt)}`.
+  - `player.js` — `player {position, velocity, yaw, state, nearby, hero}, setPlayerHero(hero), updatePlayer(dt)`; states: `move`, `attack`, `dodge`, `block`, `jump`, `knocked`, `dead`.
+  - `combat.js` — `foes, vitals, comboMeter, worldTime(dt), hitStop(s), strikeArc(...), strikeCircle(...), nearestFoe(...), hurtHero(damage, x, z, opts), healHero(n), resetVitals(max), updateCombat(dt)`
+  - `bestiary.js` — `MONSTERS` (stats and attack timelines for `hollow`, `widow`, `colossus`), `POOL`. Balance numbers live here and in `heroes.js`.
+  - `monsters.js` — `loadMonsters(manager), updateMonsters(dt), clearMonsters()`; each foe: `{def, position, hp, state, active, targetable, spawn(), hurt(), parried(), begin(attack)}`.
+  - `hazards.js` — `initHazards(), warnCircle(), warnCone(), shockwave(), venomPool(), spit(), eruption(), cancelWarnings(owner), clearHazards(), updateHazards(dt)`
+  - `waves.js` — `initWaves(), startWaves(), updateWaves(dt), currentWave()`; also health orbs.
+  - `hud.js` — `showNumber(x, y, z, text, kind), setCombo(hits), flashHurt(heavy), showBanner(title, sub), updateHud(dt, vitals, foes)`
   - `select.js` — `isSelecting(), initSelect(heroes, onEnter), openSelect(), updateSelect(dt, snap)`; remembers the last hero in `localStorage` key `ex.hero`.
-  - `cape.js` — `Cape(hero, {color, top, length, w0, w1})` with `mesh, reset(), update(dt)` (cloth simulation).
+  - `cape.js` — `Cape(hero, {color, top, length, w0, w1})` with `mesh, reset(), update(dt)` (cloth simulation held to the hero's back).
   - `trail.js` — `initTrails(manager), placeFissure(x, z, size, turn), crackFloor(x, z, size, color), setTrailColors(colors), traceBlades(blades, cutting), updateTrails(dt)`
   - `dungeon.js` — `colliders, interactables, resolveCollisions(pos, radius), buildDungeon(manager, openHeroSelect)`
   - `effects.js` — `initEffects(), addFire(x, y, z, {size, power, offX, offZ, soul}), dust(x, z, dirX, dirZ, amount), sparks(x, y, z, amount, color, force), updateEffects(dt)`
-  - `audio.js` — `unlockAudio(), playSound(name)`; names: `swing, heavy, dodge, step, block, slam`.
-  - `debug.js` — `initDebug(), updateDebug(dt)`
-  - `assets/` — `knight.glb`, `warden.glb`, `huntress.glb` (bodies, shared skeleton, meshes named by material), `moves.glb` (19 shared clips), and `.webp` textures. All CC0 or made for this game, see `assets/CREDITS.md`.
+  - `audio.js` — `unlockAudio(), playSound(name)`; names are the keys of `SOUNDS`.
+  - `debug.js` — `initDebug(), updateDebug(dt)`; the button always shows live FPS, tap for details.
+  - `assets/` — heroes (`knight`, `warden`, `huntress`), monsters (`hollow`, `widow`, `colossus`), `moves.glb` (shared human clips; `m_` ones are monster-only), `widow_moves.glb`, and `.webp` textures. All CC0 or made for this game, see `assets/CREDITS.md`.
 
 ## 60 FPS Performance & Guardrails
 - **Renderer Caps:** `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))`, `antialias: false`, `powerPreference: 'high-performance'`. Max 1 shadow-casting directional light (`1024x1024` shadow map max) and no heavy post-processing.

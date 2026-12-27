@@ -6,12 +6,12 @@ export const controls = {
   block: false,
 };
 
-const BUFFER = 0.18;           // seconds a tap is remembered, so early presses still count
-const queued = { attack: 0, dodge: 0, interact: 0 };
+const BUFFER = 0.24;           // seconds a tap is remembered, so early presses still count
+const queued = { attack: 0, dodge: 0, jump: 0, interact: 0 };
 const keys = new Set();
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const padPrev = [];
-let mouseBlock = false, touchBlock = false, els;
+let padX = 0, padY = 0, mouseBlock = false, touchBlock = false, els;
 
 function press(action) { queued[action] = BUFFER; }
 
@@ -22,9 +22,13 @@ export function consume(action) {
   return true;
 }
 
+/** Forgets presses that haven't been used, so one tap can't act on two screens. */
+export function clearPresses() { for (const k in queued) queued[k] = 0; }
+
 function setMode(mode) {
   if (controls.mode === mode) return;
   controls.mode = mode;
+  document.body.classList.toggle('pad', mode === 'gamepad');
   els.touch.hidden = mode !== 'touch';
   if (mode === 'touch') els.keys.hidden = true;
 }
@@ -70,7 +74,8 @@ export function initControls(canvas) {
     setMode('keyboard');
     if (e.repeat) return;
     keys.add(e.code);
-    if (e.code === 'Space') press('dodge');
+    if (e.code === 'Space') press('jump');
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') press('dodge');
     if (e.code === 'KeyJ') press('attack');
     if (e.code === 'KeyE') press('interact');
     if (e.code === 'KeyF' && document.fullscreenEnabled) {
@@ -114,6 +119,7 @@ export function initControls(canvas) {
 
   bindButton('btn-attack', () => press('attack'));
   bindButton('btn-dodge', () => press('dodge'));
+  bindButton('btn-jump', () => press('jump'));
   bindButton('btn-interact', () => press('interact'));
   bindButton('btn-block', () => { touchBlock = true; }, () => { touchBlock = false; });
 
@@ -136,23 +142,27 @@ function readGamepad() {
     if (now && !padPrev[i]) {
       setMode('gamepad');
       if (i === 2 || i === 7) press('attack');
-      else if (i === 1 || i === 0) press('dodge');
+      else if (i === 1 || i === 5) press('dodge');
+      else if (i === 0) press('jump');
       else if (i === 3) press('interact');
     }
     padPrev[i] = now;
   }
-  if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.2) setMode('gamepad');
+  // The D-pad works everywhere the left stick does, menus included.
+  const held = (i) => !!pad.buttons[i] && pad.buttons[i].pressed;
+  padX = (held(15) ? 1 : 0) - (held(14) ? 1 : 0); padY = (held(12) ? 1 : 0) - (held(13) ? 1 : 0);
+  if (!padX && !padY && Math.hypot(pad.axes[0], pad.axes[1]) >= 0.2) { padX = pad.axes[0]; padY = -pad.axes[1]; }
+  if (padX || padY) setMode('gamepad');
   return pad;
 }
 
 /** Call once per frame before anything reads `controls`. */
 export function updateControls(dt) {
-  queued.attack -= dt; queued.dodge -= dt; queued.interact -= dt;
+  for (const k in queued) queued[k] -= dt;
   const pad = readGamepad();
   let x = 0, y = 0;
   if (controls.mode === 'gamepad' && pad) {
-    x = pad.axes[0]; y = -pad.axes[1];
-    if (Math.hypot(x, y) < 0.2) x = y = 0;
+    x = padX; y = padY;
   } else if (controls.mode === 'touch') {
     x = stick.x; y = stick.y;
   } else {

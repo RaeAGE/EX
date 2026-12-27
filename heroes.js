@@ -14,11 +14,16 @@ export const HEROES = [
     cape: { color: '#a3261c', top: 1.5, length: 1.2, w0: 0.2, w1: 0.36 },
     blades: [{ bone: 'hand_r', grip: [-0.835, 1.395, 0.45], tip: [-0.835, 1.395, 1.3] }],
     trailStretch: 1.22, trail: ['#fff0a0', '#ff7a1a', '#c21a06'],
+    hp: 140,
     combo: [
-      { clip: 'swing', rate: 1.35, from: 0.3, cut: [0.42, 0.76], next: 0.86, end: 1.2, lunge: 3.6, sound: 'heavy' },
-      { clip: 'swing', rate: 1.5, from: 0.34, cut: [0.42, 0.76], next: 0.84, end: 1.2, lunge: 3.6, sound: 'heavy' },
-      { clip: 'slam', rate: 1.35, from: 0.42, cut: [0.56, 0.82], next: 1.02, end: 1.45, lunge: 4.5, sound: 'heavy', impact: 0.8, reach: 1.75 },
+      { clip: 'swing', rate: 1.45, from: 0.32, cut: [0.42, 0.76], next: 0.84, end: 1.2, lunge: 3.6, sound: 'heavy', damage: 24, reach: 2.25, arc: 2.6, knock: 4, stagger: 14 },
+      { clip: 'swing', rate: 1.6, from: 0.36, cut: [0.42, 0.76], next: 0.84, end: 1.2, lunge: 3.6, sound: 'heavy', damage: 27, reach: 2.25, arc: 2.6, knock: 4, stagger: 14 },
+      { clip: 'combo', rate: 1.35, from: 1.34, cut: [1.46, 1.74], next: 1.86, end: 2.25, lunge: 5, sound: 'heavy', damage: 34, reach: 2.3, arc: 3.4, knock: 5, stagger: 22, heavy: true, shake: 0.05 },
+      { clip: 'slam', rate: 1.4, from: 0.46, cut: [0.56, 0.82], next: 1.02, end: 1.45, lunge: 4.5, sound: 'heavy', impact: 0.8, ahead: 1.75, area: 2.3, damage: 58, knock: 8, stagger: 45, heavy: true },
     ],
+    dash: { clip: 'dash', rate: 1.15, from: 0.2, cut: [0.26, 0.46], next: 0.56, end: 1.0, lunge: 9, sound: 'heavy', damage: 32, reach: 2.4, arc: 2.4, knock: 5, stagger: 20, heavy: true },
+    counter: { clip: 'combo', rate: 1.35, from: 0.62, cut: [0.66, 0.84], next: 0.96, end: 1.2, lunge: 4, sound: 'heavy', damage: 40, reach: 2.4, arc: 3.2, knock: 7, stagger: 38, heavy: true },
+    air: { clip: 'slam', rate: 1.3, from: 0.5, cut: [0.56, 0.82], next: 1.05, end: 1.4, impact: 0.8, ahead: 1.2, area: 2.5, damage: 50, knock: 8, stagger: 40, heavy: true, sound: 'heavy' },
   },
   {
     id: 'warden', name: 'The Grave Warden', style: 'Twin blades. Fast and relentless.',
@@ -27,12 +32,17 @@ export const HEROES = [
     cape: { color: '#35505e', top: 1.5, length: 1.02, w0: 0.19, w1: 0.31 },
     blades: [{ bone: 'hand_r', grip: [-0.87, 1.395, 0.34], tip: [-0.94, 1.395, 0.74] }, { bone: 'hand_l', grip: [0.87, 1.395, 0.34], tip: [0.94, 1.395, 0.74] }],
     trailStretch: 1.9, trail: ['#e8fbff', '#39b6ff', '#123fae'],
+    hp: 122,
     combo: [
-      { clip: 'blades', rate: 1.35, from: 0.17, cut: [0.24, 0.52], next: 0.52, end: 0.72, lunge: 3, sound: 'swing' },
-      { clip: 'blades', rate: 1.35, from: 0.5, cut: [0.54, 0.84], next: 0.84, end: 1.02, lunge: 3, sound: 'swing' },
-      { clip: 'blades', rate: 1.4, from: 0.98, cut: [1.02, 1.34], next: 1.36, end: 1.6, lunge: 3, sound: 'swing' },
-      { clip: 'cross', rate: 1.3, from: 0.28, cut: [0.38, 0.6], next: 0.78, end: 1.0, lunge: 5.5, sound: 'heavy', shake: 0.06 },
+      { clip: 'blades', rate: 1.5, from: 0.18, cut: [0.24, 0.52], next: 0.5, end: 0.72, lunge: 3.4, sound: 'swing', damage: 13, reach: 1.93, arc: 2.3, knock: 1.6, stagger: 7 },
+      { clip: 'blades', rate: 1.5, from: 0.5, cut: [0.54, 0.84], next: 0.8, end: 1.02, lunge: 3.2, sound: 'swing', damage: 15, reach: 1.93, arc: 2.3, knock: 1.6, stagger: 7 },
+      { clip: 'blades', rate: 1.55, from: 0.98, cut: [1.02, 1.34], next: 1.34, end: 1.6, lunge: 3.2, sound: 'swing', damage: 17, reach: 1.98, arc: 1.9, knock: 2, stagger: 8 },
+      { clip: 'cross', rate: 1.45, from: 0.3, cut: [0.38, 0.6], next: 0.72, end: 1.0, lunge: 5, sound: 'heavy', damage: 32, reach: 2.08, arc: 2.4, knock: 3.5, stagger: 18, shake: 0.04 },
+      { clip: 'flip', rate: 1.3, from: 0.12, cut: [0.18, 0.56], next: 0.8, end: 1.05, lunge: 6, sound: 'heavy', impact: 0.5, ahead: 0.9, area: 1.7, damage: 44, knock: 6, stagger: 28, heavy: true, light: true },
     ],
+    dash: { clip: 'dash', rate: 1.35, from: 0.22, cut: [0.26, 0.46], next: 0.54, end: 0.9, lunge: 11, sound: 'swing', damage: 27, reach: 2.18, arc: 2.6, knock: 3, stagger: 14 },
+    counter: { clip: 'cross', rate: 1.5, from: 0.34, cut: [0.38, 0.6], next: 0.72, end: 1.0, lunge: 6, sound: 'heavy', damage: 41, reach: 2.18, arc: 2.8, knock: 4, stagger: 30, heavy: true },
+    air: { clip: 'flip', rate: 1.35, from: 0.12, cut: [0.18, 0.56], next: 0.78, end: 1.0, impact: 0.5, ahead: 0.7, area: 1.9, damage: 39, knock: 5, stagger: 24, heavy: true, light: true, sound: 'heavy' },
   },
   {
     id: 'huntress', name: 'The Cinder Huntress', style: 'War glaive. Long, sweeping reach.',
@@ -40,16 +50,21 @@ export const HEROES = [
     tints: { outfit: 0xb8877c, hands: 0xe0c4b2, hair: 0xd8d2ca }, glow: 0xff4a0c,
     blades: [{ bone: 'hand_r', grip: [-0.79, 1.37, 0.7], tip: [-0.79, 1.37, 1.56] }],
     trailStretch: 1.3, trail: ['#fff6c8', '#ffb03a', '#d8480c'],
+    hp: 120,
     combo: [
-      { clip: 'staff', rate: 1.05, from: 0, cut: [0.02, 0.24], next: 0.26, end: 0.5, lunge: 3, sound: 'swing' },
-      { clip: 'staff', rate: 1.2, from: 0.24, cut: [0.25, 0.54], next: 0.58, end: 0.9, lunge: 3, sound: 'swing' },
-      { clip: 'thrust', rate: 1.15, from: 0.24, cut: [0.34, 0.66], next: 0.74, end: 0.95, lunge: 8, sound: 'heavy', shake: 0.04 },
+      { clip: 'staff', rate: 1.15, from: 0, cut: [0.02, 0.24], next: 0.26, end: 0.5, lunge: 3, sound: 'swing', damage: 17, reach: 2.6, arc: 2.6, knock: 2.6, stagger: 9 },
+      { clip: 'staff', rate: 1.3, from: 0.24, cut: [0.25, 0.54], next: 0.56, end: 0.9, lunge: 3, sound: 'swing', damage: 19, reach: 2.6, arc: 2.6, knock: 2.6, stagger: 9 },
+      { clip: 'spin', rate: 1.25, from: 0.06, cut: [0.08, 0.76], next: 0.74, end: 0.78, lunge: 3.5, sound: 'swing', damage: 15, reach: 2.5, arc: 6.3, knock: 3, stagger: 9, times: 2 },
+      { clip: 'thrust', rate: 1.25, from: 0.26, cut: [0.34, 0.66], next: 0.72, end: 0.95, lunge: 8, sound: 'heavy', damage: 42, reach: 3.2, arc: 0.95, knock: 7, stagger: 30, heavy: true, shake: 0.05 },
     ],
+    dash: { clip: 'thrust', rate: 1.35, from: 0.3, cut: [0.34, 0.66], next: 0.7, end: 0.95, lunge: 11, sound: 'heavy', damage: 28, reach: 3.1, arc: 1.0, knock: 5, stagger: 18 },
+    counter: { clip: 'spin', rate: 1.45, from: 0.06, cut: [0.08, 0.76], next: 0.74, end: 0.78, lunge: 2, sound: 'heavy', damage: 21, reach: 2.7, arc: 6.3, knock: 6, stagger: 20, times: 2, heavy: true },
+    air: { clip: 'slam', rate: 1.4, from: 0.52, cut: [0.56, 0.82], next: 1.0, end: 1.35, impact: 0.8, ahead: 1.6, area: 2.0, damage: 42, knock: 6, stagger: 32, heavy: true, sound: 'heavy' },
   },
 ];
 
 const UPPER = /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/;
-const ONCE = new Set(['slam', 'blades', 'cross', 'staff', 'thrust', 'roll', 'hit', 'death', 'interact', 'guard_high', 'guard_low', 'swing']);
+const ONCE = new Set(['slam', 'blades', 'cross', 'staff', 'thrust', 'roll', 'hit', 'death', 'interact', 'guard_high', 'guard_low', 'swing', 'combo', 'dash', 'flip', 'jump', 'land', 'knockdown']);
 
 function makeMaterials(def, tex) {
   const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -90,7 +105,7 @@ class Hero {
 
     this.mixer = new THREE.AnimationMixer(gltf.scene);
     this.actions = {};
-    for (const clip of clips) for (const half of ['upper', 'lower']) {
+    for (const clip of clips) if (!clip.name.startsWith('m_')) for (const half of ['upper', 'lower']) {
       const tracks = clip.tracks.filter((t) => UPPER.test(t.name) === (half === 'upper'));
       const action = this.mixer.clipAction(new THREE.AnimationClip(`${clip.name}|${half}`, clip.duration, tracks));
       if (ONCE.has(clip.name)) { action.setLoop(THREE.LoopOnce); action.clampWhenFinished = true; }

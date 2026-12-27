@@ -35,17 +35,28 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
   <div id="stick"><div id="knob"></div></div>
   <button id="btn-attack" class="act" aria-label="Attack"><svg viewBox="0 0 24 24"><path d="M20 3l-1 5-9 9-3-3 9-9zM5 13l6 6M8 16l-4 4"/></svg></button>
   <button id="btn-dodge" class="act" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-3-5.700M16.500 2.500v4.500H12"/></svg></button>
+  <button id="btn-jump" class="act" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500L12 5l6.500 6.500M6 21.500h12"/></svg></button>
   <button id="btn-block" class="act" aria-label="Block"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.500V11c0 5-3 8-7 10-4-2-7-5-7-10V5.500z"/></svg></button>
   <button id="btn-interact" class="act" aria-label="Interact" hidden><svg viewBox="0 0 24 24"><path d="M4 11h16v8H4zM4 11c0-4 2-6 4-6h8c2 0 4 2 4 6M12 10v4"/></svg></button>
 </div>
 
 <div id="select" hidden>
   <h1>Choose your hero</h1>
-  <div id="picker"><div id="cards"></div><button id="enter">Enter the dungeon</button></div>
+  <div id="picker"><div id="cards"></div><button id="enter">Enter the dungeon<kbd>A</kbd></button></div>
 </div>
 
+<div id="hud" hidden>
+  <div id="vitals"><b id="hero-name"></b><div id="hp"><i id="hp-ghost"></i><i id="hp-fill"></i><span id="hp-text"></span></div></div>
+  <div id="boss" hidden><b></b><div><i></i></div></div>
+  <div id="combo" hidden><b></b> hits</div>
+  <div id="banner"><b></b><span></span></div>
+</div>
+<div id="floaters"></div>
+<div id="hurt"></div>
+<div id="fallen" hidden><h2>You have fallen</h2><p></p><button id="rise">Rise again<kbd>A</kbd></button><button id="swap">Change hero<kbd>Y</kbd></button></div>
+
 <div id="prompt" hidden></div>
-<div id="keys" hidden><b>WASD</b> move <b>Left click</b> swing <b>Right click</b> block <b>Space</b> dodge <b>F</b> fullscreen</div>
+<div id="keys" hidden><b>WASD</b> move <b>Left click</b> swing <b>Right click</b> block <b>Space</b> jump <b>Shift</b> dodge <b>F</b> fullscreen</div>
 <button id="debug-toggle" aria-label="Toggle performance readout">FPS</button>
 <pre id="debug" hidden></pre>
 <div id="loading"><div id="loading-text">Lighting the torches&hellip;</div><div id="bar"><i></i></div></div>

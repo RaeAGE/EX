@@ -15,7 +15,7 @@ export const camera = new THREE.PerspectiveCamera(28, 1, 1, 80);
 
 // High three-quarter view: 45 degrees around, about 50 degrees down.
 const VIEW_DIR = new THREE.Vector3(1, 1.68, 1).normalize();
-const DISTANCE = 12.6;
+const DISTANCE = 15.2;
 /** Ground-plane directions that match screen up and screen right. */
 export const SCREEN_UP = new THREE.Vector3(-Math.SQRT1_2, 0, -Math.SQRT1_2);
 export const SCREEN_RIGHT = new THREE.Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);

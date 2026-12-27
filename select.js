@@ -1,7 +1,7 @@
 import { HEROES } from './heroes.js';
 import { updateSelectCamera, heroLight } from './world.js';
 import { traceBlades, setTrailColors } from './trail.js';
-import { controls, consume } from './controls.js';
+import { controls, consume, clearPresses } from './controls.js';
 import * as THREE from 'three';
 
 // Hero select: the three stand on the seal, side by side as the camera sees them.
@@ -38,6 +38,7 @@ function choose(i) {
 }
 
 export function openSelect() {
+  clearPresses(); tilt = Math.sign(controls.moveX); // whatever was held to get here doesn't count
   screen.hidden = false;
   document.body.classList.add('selecting');
   heroes.forEach((h, i) => {
@@ -55,6 +56,7 @@ export function openSelect() {
 function enterGame() {
   if (!isSelecting()) return;
   try { localStorage.setItem(SAVE_KEY, HEROES[chosen].id); } catch { /* private browsing: fine, just not remembered */ }
+  clearPresses();
   screen.hidden = true;
   document.body.classList.remove('selecting');
   heroes.forEach((h, i) => { h.root.visible = i === chosen; if (h.cape) h.cape.mesh.visible = i === chosen; });
@@ -82,10 +84,10 @@ function showOff(dt) {
 
 export function updateSelect(dt, snap = false) {
   // Left/right on keys, stick or pad moves between heroes; attack, dodge or interact confirms.
-  const push = Math.abs(controls.moveX) > 0.6 ? Math.sign(controls.moveX) : 0;
+  const push = Math.abs(controls.moveX) > 0.5 ? Math.sign(controls.moveX) : 0;
   if (push && push !== tilt) choose((chosen + push + heroes.length) % heroes.length);
   tilt = push;
-  const go = consume('dodge') || consume('interact'), swing = consume('attack');
+  const go = consume('jump') || consume('interact'), swing = consume('attack');
   if (go || (swing && controls.mode === 'gamepad')) { enterGame(); return; }
 
   showOff(dt);

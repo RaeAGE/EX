@@ -5,30 +5,38 @@ import { resolveCollisions, interactables } from './dungeon.js';
 import { dust, sparks } from './effects.js';
 import { traceBlades, crackFloor, setTrailColors } from './trail.js';
 import { playSound } from './audio.js';
+import { vitals, strikeArc, strikeCircle, nearestFoe, resetVitals } from './combat.js';
 
-const BLOCK_SPEED = 1.7, RADIUS = 0.42;
+const BLOCK_SPEED = 1.7, RADIUS = 0.42, JUMP_SPEED = 6.5, GRAVITY = 18.5;
 const DODGE_TIME = 0.56, ROLL_FROM = 0.14, ROLL_TO = 1.24; // the useful part of the roll clip
+const SAFE_FROM = 0.03, SAFE_TO = 0.42;                    // when a roll can't be hit
+const DASH_WINDOW = 0.28;                                  // how long after a roll a swing becomes a dash attack
 
 export const player = {
   position: new THREE.Vector3(0, 0, 1.5),
   velocity: new THREE.Vector3(),
   yaw: Math.PI * 0.25,
-  state: 'move',               // 'move' | 'attack' | 'dodge' | 'block'
+  state: 'move',               // move, attack, dodge, block, jump, knocked, dead
   nearby: null,                // interactable in reach
   hero: null,
 };
 
-let stateTime = 0, combo = 0, lunged = false, landed = false, attack = null, stepTimer = 0, comboTimer = 0;
+let stateTime = 0, combo = 0, attack = null, lunged = false, landed = false, swings = 0, fallFrom = 0;
+let stepTimer = 0, comboTimer = 0, dashTimer = 0, landTimer = 0, rise = 0, safeTimer = 0, gettingUp = false;
+const struck = new Set();
 const dodgeDir = new THREE.Vector3(), wish = new THREE.Vector3(), aim = new THREE.Vector3(), point = new THREE.Vector3();
 const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
 const chestPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
 
-/** Swaps who the player controls. */
+/** Swaps who the player controls, at full health. */
 export function setPlayerHero(hero) {
+  const { def } = hero;
   player.hero = hero;
-  player.velocity.set(0, 0, 0);
-  combo = 0;
-  setTrailColors(hero.def.trail);
+  player.velocity.set(0, 0, 0); player.position.y = 0;
+  combo = 0; dashTimer = comboTimer = safeTimer = landTimer = 0;
+  for (const a of [...def.combo, def.dash, def.counter, def.air]) a.color = def.glow;
+  setTrailColors(def.trail);
+  resetVitals(def.hp); vitals.onHurt = onHurt;
   setState('move');
   hero.idle(0);
   place();
@@ -43,28 +51,34 @@ function turnTo(yaw, rate, dt) {
   player.yaw += diff * (1 - Math.exp(-rate * dt));
 }
 
-/** Facing for attacks and blocking: the mouse on PC, otherwise the stick direction. */
-function aimYaw() {
+/** Facing for attacks and blocking: the mouse on PC; on touch and gamepad, the nearest monster ahead. */
+function aimYaw(reach = 3) {
   if (controls.mode === 'keyboard') {
     ray.setFromCamera(pointer.set(controls.pointerX, controls.pointerY), camera);
     if (ray.ray.intersectPlane(chestPlane, aim)) {
       aim.sub(player.position);
       if (aim.x * aim.x + aim.z * aim.z > 0.1) return Math.atan2(aim.x, aim.z);
     }
-  } else if (wish.lengthSq() > 0.02) return Math.atan2(wish.x, wish.z);
-  return player.yaw;
+    return player.yaw;
+  }
+  const steering = wish.lengthSq() > 0.02, yaw = steering ? Math.atan2(wish.x, wish.z) : player.yaw;
+  const foe = nearestFoe(player.position.x, player.position.z, reach + 1.4, yaw, steering ? 2.4 : 6.3);
+  return foe ? Math.atan2(foe.position.x - player.position.x, foe.position.z - player.position.z) : yaw;
 }
 
-function startAttack() {
-  const list = player.hero.def.combo;
-  if (comboTimer <= 0) combo = 0;
-  attack = list[combo];
-  combo = (combo + 1) % list.length;
-  lunged = landed = false;
-  player.yaw = aimYaw();
+function startAttack(next) {
+  attack = next; lunged = landed = false; swings = 0; struck.clear();
+  fallFrom = player.position.y;
+  player.yaw = aimYaw(attack.reach || attack.area + (attack.ahead || 0));
   setState('attack');
   player.hero.holding = false;
-  player.hero.play(attack.clip, 0.08, attack.rate, attack.from);
+  player.hero.play(attack.clip, 0.07, attack.rate, attack.from);
+}
+function nextInCombo() {
+  const list = player.hero.def.combo;
+  if (comboTimer <= 0) combo = 0;
+  startAttack(list[combo]);
+  combo = (combo + 1) % list.length;
 }
 
 function startDodge() {
@@ -78,12 +92,23 @@ function startDodge() {
   dust(player.position.x, player.position.z, -dodgeDir.x, -dodgeDir.z, 7);
 }
 
-/** Starts a dodge or swing if one is queued. Dodging always wins. */
-function tryActions() {
+function startJump() {
+  setState('jump'); rise = JUMP_SPEED;
+  player.hero.holding = false;
+  player.hero.play('jump', 0.07, 1.15, 0.13);
+  playSound('jump');
+  dust(player.position.x, player.position.z, 0, 0, 4);
+}
+
+/** Starts whatever is queued. Dodging always wins. */
+function tryActions(swing = nextInCombo) {
   if (consume('dodge')) { startDodge(); return true; }
-  if (consume('attack')) { startAttack(); return true; }
+  if (consume('jump')) { startJump(); return true; }
+  if (consume('attack')) { swing(); return true; }
   return false;
 }
+const dashAttack = () => { dashTimer = 0; startAttack(player.hero.def.dash); comboTimer = 0; };
+const counterAttack = () => { startAttack(player.hero.def.counter); comboTimer = 0; };
 
 function steer(speed, dt, response = 12) {
   const k = 1 - Math.exp(-response * dt);
@@ -91,62 +116,98 @@ function steer(speed, dt, response = 12) {
   player.velocity.z += (wish.z * speed - player.velocity.z) * k;
 }
 
-/** The heavy finisher: molten cracks, sparks and a camera kick where the blade lands. */
-function slam(reach) {
+/** The blade meets the floor: everything around the point is hit. */
+function impact(a) {
   const { def } = player.hero;
-  point.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)).multiplyScalar(reach).add(player.position);
-  crackFloor(point.x, point.z, 4.6, def.glow);
-  sparks(point.x, 0.1, point.z, 26, def.glow, 5);
-  dust(point.x, point.z, 0, 0, 9);
-  shakeCamera(0.16);
-  playSound('slam');
+  point.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)).multiplyScalar(a.ahead).add(player.position);
+  strikeCircle(point.x, point.z, a.area, a, struck);
+  sparks(point.x, 0.1, point.z, a.light ? 12 : 24, def.glow, a.light ? 4 : 5);
+  dust(point.x, point.z, 0, 0, a.light ? 5 : 9);
+  if (!a.light) crackFloor(point.x, point.z, a.area * 2, def.glow);
+  shakeCamera(a.light ? 0.07 : 0.16);
+  playSound(a.light ? 'thud' : 'slam');
+}
+
+/** Called by combat.js when something gets through. */
+function onHurt(dirX, dirZ, knock, heavy) {
+  player.velocity.x = dirX * knock; player.velocity.z = dirZ * knock;
+  if (vitals.dead) {
+    setState('dead'); player.position.y = 0; player.hero.holding = false;
+    player.hero.play('death', 0.1, 1.5, 0.1); playSound('fall');
+  } else if (heavy && knock >= 6) {
+    setState('knocked'); gettingUp = false; player.position.y = 0; player.yaw = Math.atan2(-dirX, -dirZ);
+    player.hero.holding = false; player.hero.play('knockdown', 0.06, 1.35, 0.04);
+  }
 }
 
 const STATES = {
   move(dt, hero) {
     const { def } = hero;
-    if (tryActions()) return;
-    if (controls.block) { setState('block'); hero.holding = false; hero.playHalf('upper', def.guard, 0.1, 1.6, Math.max(0, def.guardHold - 0.3)); playSound('block'); return; }
+    if (tryActions(dashTimer > 0 ? dashAttack : nextInCombo)) return;
+    if (controls.block) { setState('block'); hero.holding = false; hero.playHalf('upper', def.guard, 0.07, 2.4, Math.max(0, def.guardHold - 0.25)); return; }
     steer(def.speed, dt);
     const amount = wish.length();
     if (amount > 0.05) {
-      hero.holding = false;
+      hero.holding = false; landTimer = 0;
       turnTo(Math.atan2(wish.x, wish.z), 14, dt);
       if (amount < 0.45) hero.play('walk', 0.18, 0.8 + amount * 2.2); else hero.play(def.run, 0.16, def.runRate * (0.55 + amount * 0.45));
       stepTimer -= dt * (0.4 + amount * 0.6);
       if (stepTimer <= 0) { stepTimer = 0.32; playSound('step'); if (amount > 0.6) dust(player.position.x, player.position.z, 0, 0, 1); }
-    } else { hero.idle(); stepTimer = 0.08; }
+    } else if (landTimer > 0) landTimer -= dt;
+    else { hero.idle(); stepTimer = 0.08; }
   },
   attack(dt, hero) {
-    const at = attack.from + stateTime * attack.rate; // where we are in the clip
+    const a = attack, at = a.from + stateTime * a.rate; // where we are in the clip
     wish.multiplyScalar(0.1);
     steer(hero.def.speed, dt, 9);
-    if (!lunged && at >= attack.cut[0] - 0.06) {
+    if (!lunged && at >= a.cut[0] - 0.06) {
       lunged = true;
-      player.velocity.x += Math.sin(player.yaw) * attack.lunge;
-      player.velocity.z += Math.cos(player.yaw) * attack.lunge;
-      playSound(attack.sound);
-      if (attack.shake) shakeCamera(attack.shake);
+      player.velocity.x += Math.sin(player.yaw) * (a.lunge || 0);
+      player.velocity.z += Math.cos(player.yaw) * (a.lunge || 0);
+      playSound(a.sound);
+      if (a.shake) shakeCamera(a.shake);
     }
-    if (attack.impact && !landed && at >= attack.impact) { landed = true; slam(attack.reach); }
-    if (at < attack.next) return;
-    comboTimer = 0.45;
+    if (a.impact) {
+      if (fallFrom > 0) player.position.y = fallFrom * (1 - THREE.MathUtils.smoothstep(at, a.cut[0] - 0.02, a.impact));
+      if (!landed && at >= a.impact) { landed = true; fallFrom = 0; player.position.y = 0; impact(a); }
+    } else if (at >= a.cut[0] && at <= a.cut[1] + 0.03) {
+      if (a.times && swings === 0 && at > (a.cut[0] + a.cut[1]) / 2) { swings = 1; struck.clear(); playSound(a.sound); }
+      strikeArc(player.position.x, player.position.z, player.yaw, a.reach, a.arc, a, struck);
+    }
+    // A roll can cut a swing short any time the blade isn't mid-sweep.
+    if ((at < a.cut[0] || at > a.cut[1]) && !fallFrom && consume('dodge')) { startDodge(); return; }
+    if (at < a.next) return;
+    comboTimer = 0.5;
     if (tryActions()) return;
-    if (at >= attack.end || controls.block || controls.moveX || controls.moveY) setState('move');
+    if (at >= a.end || controls.block || controls.moveX || controls.moveY) setState('move');
   },
   dodge(dt, hero) {
     const f = Math.min(stateTime / DODGE_TIME, 1);
-    player.velocity.copy(dodgeDir).multiplyScalar(hero.def.dodgeSpeed * (1 - f * f * 0.75));
+    player.velocity.x = dodgeDir.x * hero.def.dodgeSpeed * (1 - f * f * 0.75);
+    player.velocity.z = dodgeDir.z * hero.def.dodgeSpeed * (1 - f * f * 0.75);
+    if (f > 0.74 && consume('attack')) { dashAttack(); return; }
     if (f < 1) return;
     dust(player.position.x, player.position.z, dodgeDir.x, dodgeDir.z, 3);
+    dashTimer = DASH_WINDOW;
+    setState('move');
+  },
+  jump(dt, hero) {
+    steer(hero.def.speed * 1.05, dt, 5);
+    if (wish.lengthSq() > 0.02) turnTo(Math.atan2(wish.x, wish.z), 8, dt);
+    rise -= GRAVITY * dt; player.position.y += rise * dt;
+    if (player.position.y > 0.35 && consume('attack')) { startAttack(hero.def.air); return; }
+    if (rise > 0 || player.position.y > 0) return;
+    player.position.y = 0; landTimer = 0.34;
+    hero.play('land', 0.06, 1.7, 0.08);
+    dust(player.position.x, player.position.z, 0, 0, 6); playSound('thud');
     setState('move');
   },
   block(dt, hero) {
     const { def } = hero;
-    if (tryActions()) return;
+    if (tryActions(counterAttack)) return;
     if (!controls.block) { setState('move'); return; }
     steer(BLOCK_SPEED, dt);
-    turnTo(aimYaw(), 13, dt);
+    turnTo(aimYaw(4), 13, dt);
     const guard = hero.current.upper;
     if (guard.time >= def.guardHold) guard.paused = true;
     if (wish.lengthSq() > 0.02) {
@@ -157,6 +218,13 @@ const STATES = {
       if (legs.time >= def.guardHold) legs.paused = true;
     }
   },
+  knocked(dt, hero) {
+    wish.set(0, 0, 0); steer(0, dt, 4);
+    if (!gettingUp && stateTime > 0.6) { gettingUp = true; hero.play('roll', 0.12, 1.7, 0.8); }
+    if (stateTime < 1.0) return;
+    safeTimer = 0.45; setState('move');
+  },
+  dead(dt) { wish.set(0, 0, 0); steer(0, dt, 4); },
 };
 
 function findNearby() {
@@ -174,15 +242,25 @@ function place() {
   heroLight.position.set(player.position.x + 1.1, 2.5, player.position.z + 1.3);
 }
 
+/** Tells combat.js where the hero is and whether they can be hurt. */
+function syncVitals() {
+  const { state } = player;
+  vitals.position.copy(player.position); vitals.yaw = player.yaw;
+  vitals.safe = safeTimer > 0 || (state === 'dodge' && stateTime > SAFE_FROM && stateTime < SAFE_TO) || (state === 'knocked' && stateTime > 0.12);
+  vitals.guarding = state === 'block'; vitals.guardAge = stateTime;
+}
+
 export function updatePlayer(dt) {
   const { hero } = player;
-  stateTime += dt; comboTimer -= dt;
+  if (vitals.dead && player.state !== 'dead') onHurt(0, 0, 0, false); // venom can finish a hero too
+  stateTime += dt; comboTimer -= dt; dashTimer -= dt; safeTimer -= dt;
   wish.copy(SCREEN_RIGHT).multiplyScalar(controls.moveX).addScaledVector(SCREEN_UP, controls.moveY);
   STATES[player.state](dt, hero);
   player.position.x += player.velocity.x * dt;
   player.position.z += player.velocity.z * dt;
   resolveCollisions(player.position, RADIUS);
   findNearby();
+  syncVitals();
   place();
   hero.update(dt);
   if (hero.cape) hero.cape.update(dt);

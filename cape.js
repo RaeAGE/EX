@@ -37,7 +37,9 @@ export class Cape {
     this.normal = new Float32Array(n * 3);
     this.rest = new Float32Array(n * 3); // rest-pose shape, in spine space for the pinned row
     this.links = [];
+    this.frame = new Float32Array(29);
     const spine = hero.bones.spine_03;
+    this.back = spine.worldToLocal(new THREE.Vector3(0, 1, -1)).sub(spine.worldToLocal(new THREE.Vector3(0, 1, 0))).normalize();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       const i = r * COLS + c, s = (c / (COLS - 1)) * 2 - 1, t = r / (ROWS - 1);
       uv[i * 2] = c / (COLS - 1); uv[i * 2 + 1] = t;
@@ -66,28 +68,57 @@ export class Cape {
 
   /** Drops the cloth back into its rest shape; call after moving the hero suddenly. */
   reset() {
-    m.copy(this.hero.bones.spine_03.matrixWorld);
+    m.copy(this.hero.bones.spine_03.matrixWorld); this.readBody();
     for (let i = 0; i < COLS * ROWS; i++) v.fromArray(this.rest, i * 3).applyMatrix4(m).toArray(this.pos, i * 3);
     this.old.set(this.pos);
     for (let i = 0; i < 40; i++) this.step();
     this.finish();
   }
 
-  push(px, py, pz, qx, qy, qz, radius) { // keep every point outside a capsule
-    const P = this.pos, dx = qx - px, dy = qy - py, dz = qz - pz, len2 = dx * dx + dy * dy + dz * dz || 1;
+  /**
+   * Keeps the cloth on the hero's back. A point may slide around, but it can never end up in
+   * front of the spine or a leg, so stopping short can't swing the cape through the body.
+   */
+  hold() {
+    const P = this.pos, O = this.old, H = this.frame;
+    const px = H[0], py = H[1], pz = H[2], bx = H[6], by = H[7], bz = H[8], fx = H[9], fz = H[10];
+    const ax = H[3] - px, ay = H[4] - py, az = H[5] - pz, len2 = ax * ax + ay * ay + az * az || 1, upright = ay > 0.18;
     for (let i = COLS; i < COLS * ROWS; i++) {
-      const k = i * 3;
-      let t = ((P[k] - px) * dx + (P[k + 1] - py) * dy + (P[k + 2] - pz) * dz) / len2;
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const ex = P[k] - px - dx * t, ey = P[k + 1] - py - dy * t, ez = P[k + 2] - pz - dz * t, d = Math.sqrt(ex * ex + ey * ey + ez * ez);
-      if (d >= radius || d < 1e-5) continue;
-      const f = (radius - d) / d;
-      P[k] += ex * f; P[k + 1] += ey * f; P[k + 2] += ez * f;
+      const k = i * 3, x = P[k], y = P[k + 1], z = P[k + 2];
+      let t, ox, oy, oz, dx, dy, dz, need = 0;
+      const low = upright && y < py;
+      if (upright) { // straight back from the spine at this height; above the shoulders counts as the shoulders
+        t = Math.max(0, Math.min(1, (y - py) / ay)); ox = px + ax * t; oy = y; oz = pz + az * t; dx = fx; dy = 0; dz = fz;
+      } else { // tumbling: use the direction the back is really facing
+        t = Math.max(-1.2, Math.min(1.1, ((x - px) * ax + (y - py) * ay + (z - pz) * az) / len2)); ox = px + ax * t; oy = py + ay * t; oz = pz + az * t; dx = bx; dy = by; dz = bz;
+      }
+      const vx = x - ox, vy = y - oy, vz = z - oz, back = vx * dx + vy * dy + vz * dz;
+      const sx = vx - dx * back, sy = vy - dy * back, sz = vz - dz * back, side = Math.sqrt(sx * sx + sy * sy + sz * sz), r = low ? 0.17 : 0.205;
+      need = side < r ? Math.sqrt(r * r - side * side) : 0.02;
+      if (low) for (let j = 11; j < 29; j += 9) { // a leg swung behind the hips pushes the cloth out with it
+        const upper = y > H[j + 4], q = upper ? j : j + 3, h = H[q + 1] - H[q + 4], f = h > 0.02 ? Math.max(0, Math.min(1, (H[q + 1] - y) / h)) : 1;
+        const lx = H[q] + (H[q + 3] - H[q]) * f - ox, lz = H[q + 2] + (H[q + 5] - H[q + 2]) * f - oz, along = lx * dx + lz * dz, gx = vx - lx, gz = vz - lz, across = Math.abs(gx * dz - gz * dx);
+        if (across < 0.13) need = Math.max(need, along + Math.sqrt(0.0169 - across * across));
+      }
+      if (back >= need) continue;
+      const m2 = need - back;
+      P[k] += dx * m2; P[k + 1] += dy * m2; P[k + 2] += dz * m2;
+      O[k] += dx * m2; O[k + 1] += dy * m2; O[k + 2] += dz * m2; // moved, not thrown: no added speed
     }
   }
 
+  /** Reads this frame's spine, hips and legs into one flat array for hold(). */
+  readBody() {
+    const B = this.hero.bones, H = this.frame, put = (bone, at) => { a.setFromMatrixPosition(bone.matrixWorld).toArray(H, at); };
+    put(B.pelvis, 0); put(B.spine_03, 3);
+    b.copy(this.back).transformDirection(B.spine_03.matrixWorld).toArray(H, 6);
+    const flat = Math.hypot(b.x, b.z), yaw = this.hero.root.rotation.y;
+    if (flat > 0.35) { H[9] = b.x / flat; H[10] = b.z / flat; } else { H[9] = -Math.sin(yaw); H[10] = -Math.cos(yaw); }
+    put(B.thigh_l, 11); put(B.calf_l, 14); put(B.foot_l, 17); put(B.thigh_r, 20); put(B.calf_r, 23); put(B.foot_r, 26);
+  }
+
   step() {
-    const P = this.pos, O = this.old, L = this.links, B = this.hero.bones;
+    const P = this.pos, O = this.old, L = this.links;
     this.time += STEP;
     const gust = Math.sin(this.time * 1.7) * 0.5 + Math.sin(this.time * 3.1) * 0.3;
     for (let i = 0; i < COLS * ROWS; i++) {
@@ -98,9 +129,6 @@ export class Cape {
       O[k] = P[k]; O[k + 1] = P[k + 1]; O[k + 2] = P[k + 2];
       P[k] += vx + (gust + wave) * STEP * STEP; P[k + 1] += vy - 9.5 * STEP * STEP; P[k + 2] += vz + (gust * 0.6 - wave) * STEP * STEP;
     }
-    a.setFromMatrixPosition(B.pelvis.matrixWorld); b.setFromMatrixPosition(B.spine_03.matrixWorld);
-    const ax = a.x, ay = a.y, az = a.z, bx = b.x, by = b.y, bz = b.z;
-    a.setFromMatrixPosition(B.foot_l.matrixWorld); b.setFromMatrixPosition(B.foot_r.matrixWorld);
     for (let n = 0; n < 5; n++) {
       for (let j = 0; j < L.length; j += 3) {
         const i = L[j] * 3, k = L[j + 1] * 3, dx = P[k] - P[i], dy = P[k + 1] - P[i + 1], dz = P[k + 2] - P[i + 2];
@@ -110,9 +138,7 @@ export class Cape {
         P[i] += dx * f * fi; P[i + 1] += dy * f * fi; P[i + 2] += dz * f * fi;
         P[k] -= dx * f * fk; P[k + 1] -= dy * f * fk; P[k + 2] -= dz * f * fk;
       }
-      this.push(ax, ay, az, bx, by + 0.05, bz, 0.235);
-      this.push(ax, ay, az, a.x, a.y, a.z, 0.16);
-      this.push(ax, ay, az, b.x, b.y, b.z, 0.16);
+      this.hold();
     }
     for (let i = COLS; i < COLS * ROWS; i++) if (P[i * 3 + 1] < 0.04) P[i * 3 + 1] = 0.04;
   }
@@ -130,7 +156,7 @@ export class Cape {
   }
 
   update(dt) {
-    m.copy(this.hero.bones.spine_03.matrixWorld);
+    m.copy(this.hero.bones.spine_03.matrixWorld); this.readBody();
     this.left = Math.min(this.left + dt, STEP * 3);
     while (this.left >= STEP) { this.step(); this.left -= STEP; }
     this.finish();
