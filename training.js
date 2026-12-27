@@ -9,7 +9,7 @@ const YARD = [[8.4, 0.9, 1.1], [10.3, 2.1, 0.4], [7.6, 3.2, 1.7]], dummies = [];
 
 class Dummy {
   constructor(x, z, yaw) {
-    this.kind = 'dummy'; this.def = { ...MONSTERS.hollow, name: 'Straw dummy', skin: 'flesh', radius: 0.36, height: 1.8, boss: false, mini: false }; this.x = x; this.z = z; this.yaw = yaw;
+    this.kind = 'dummy'; this.def = { ...MONSTERS.hollow, name: 'Straw dummy', feel: 'flesh', radius: 0.36, height: 1.8, boss: false, mini: false }; this.x = x; this.z = z; this.yaw = yaw;
     this.root = prop('dummy'); this.root.position.set(x, 0, z); this.root.rotation.order = 'YXZ'; areaGroup().add(this.root); this.position = this.root.position;
     Object.assign(this, { active: false, targetable: false, hp: 1, maxHp: 1, state: 'off', fuse: 0, frozen: 0, lean: 0, swing: 0, axis: 0 }); addCollider(x, z, 0.24, 0.24); foes.push(this);
   }

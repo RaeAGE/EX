@@ -3,7 +3,7 @@
 // Event kinds: lunge, arc, circle, spit, erupt, plus the ones in brains.js. `warn` paints the floor when the attack begins.
 export const MONSTERS = {
   hollow: {
-    skin: 'bone',
+    feel: 'bone',
     name: 'The Hollow', hp: 92, radius: 0.42, height: 1.85, scale: 1, poise: 27, speed: 3.5, turn: 9, moves: 'human', skin: 'worn', entry: 'claw', xp: 9,
     clips: { idle: 'm_idle', walk: 'walk', run: 'jog', hit: 'hit', death: 'm_fall', rise: 'm_rise' }, runRate: 1.0, preferred: 1.5, sound: 'bone', orb: 0.24,
     attacks: [
@@ -17,7 +17,7 @@ export const MONSTERS = {
     ],
   },
   widow: {
-    skin: 'flesh',
+    feel: 'flesh',
     name: 'The Widow', hp: 70, radius: 0.62, height: 0.95, scale: 1.05, poise: 24, speed: 4.1, turn: 8, moves: 'widow_moves', skin: 'worn', entry: 'drop', xp: 12,
     clips: { idle: 'idle', walk: 'walk', run: 'walk', hit: 'hit', death: 'death', rise: 'threat' }, runRate: 2.1, preferred: 4.2, kite: true, sound: 'hiss', orb: 0.2,
     attacks: [
@@ -29,7 +29,7 @@ export const MONSTERS = {
     ],
   },
   archer: {
-    skin: 'bone',
+    feel: 'bone',
     name: 'Crypt Archer', hp: 62, radius: 0.4, height: 1.8, scale: 1, poise: 18, speed: 3.3, turn: 9, moves: 'human', skin: 'worn', entry: 'form', xp: 13,
     clips: { idle: 'm_idle', walk: 'walk', run: 'jog', hit: 'hit', death: 'm_collapse', rise: 'm_idle' }, extra: ['bow_loose'], deathRate: 1.7, runRate: 0.95, preferred: 6.4, kite: true, sound: 'bone', orb: 0.2,
     attacks: [
@@ -41,7 +41,7 @@ export const MONSTERS = {
     ],
   },
   guard: {
-    skin: 'armor',
+    feel: 'armor',
     name: 'Crypt Bulwark', hp: 170, radius: 0.55, height: 2.0, scale: 1.12, poise: 75, speed: 2.3, turn: 4.2, moves: 'human', skin: 'worn', entry: 'form', xp: 24, shield: 95,
     clips: { idle: 'sh_idle', walk: 'walk', run: 'walk', hit: 'hit', death: 'm_fall', rise: 'sh_idle' }, extra: ['sh_break'], runRate: 1.5, preferred: 1.9, sound: 'crunch', orb: 0.4,
     attacks: [
@@ -54,14 +54,14 @@ export const MONSTERS = {
     ],
   },
   bomber: {
-    skin: 'flesh',
+    feel: 'flesh',
     name: 'Blightbelly', hp: 48, radius: 0.48, height: 1.7, scale: 0.98, poise: 14, speed: 5.0, turn: 7, moves: 'human', skin: 'worn', entry: 'claw', xp: 10, volatile: true, linger: 0.8,
     clips: { idle: 'm_idle', walk: 'm_scramble', run: 'm_scramble', hit: 'hit', death: 'm_drop', rise: 'm_rise' }, deathRate: 2.2, runRate: 1.35, preferred: 0.8, sound: 'splat', orb: 0.12,
     attacks: [{ id: 'burst', clip: 'm_rage', from: 0, wind: [0.72, 0.85], end: 1.2, range: [0, 1.7], cool: 1, weight: 1, ranged: true,
       events: [{ at: 0.01, kind: 'ring', reach: 2.5, until: 0.8 }, { at: 0.02, kind: 'sound', name: 'fuse' }, { at: 0.72, kind: 'detonate' }] }],
   },
   necro: {
-    skin: 'bone',
+    feel: 'bone',
     name: 'The Bonecaller', hp: 135, radius: 0.48, height: 2.1, scale: 1.12, poise: 34, speed: 2.4, turn: 6, moves: 'human', skin: 'worn', entry: 'form', xp: 34, caster: true,
     clips: { idle: 'm_float', walk: 'm_float', run: 'm_float', hit: 'hit', death: 'm_collapse', rise: 'm_float' }, extra: ['cast_shoot'], deathRate: 1.4, runRate: 1.2, preferred: 7, kite: true, sound: 'wail', orb: 0.7,
     attacks: [
@@ -72,7 +72,7 @@ export const MONSTERS = {
     ],
   },
   hound: {
-    skin: 'flesh',
+    feel: 'flesh',
     name: 'Gravehound', hp: 58, radius: 0.5, height: 1.0, scale: 0.78, offset: 0.1, body: [0.7], poise: 17, speed: 5.9, turn: 8, moves: 'hound', skin: 'worn', entry: 'form', xp: 11,
     clips: { idle: 'idle', walk: 'walk', run: 'run', hit: 'idle', death: 'death', rise: 'stalk' }, runRate: 1.05, preferred: 2.5, sound: 'yelp', orb: 0.15,
     attacks: [
@@ -84,7 +84,7 @@ export const MONSTERS = {
     ],
   },
   serpent: {
-    skin: 'bone',
+    feel: 'bone',
     name: 'Marrow Serpent', hp: 185, radius: 0.55, height: 1.5, scale: 1.5, offset: 1.1, body: [0.9, 1.8, 2.7], poise: 62, speed: 2.7, turn: 3.6, moves: 'serpent', skin: 'worn', entry: 'form', xp: 28,
     clips: { idle: 'idle', walk: 'slither', run: 'slither', hit: 'hit', death: 'death', rise: 'sway' }, runRate: 1.5, preferred: 3.0, sound: 'rattle', orb: 0.5, linger: 1.6,
     attacks: [
@@ -96,7 +96,7 @@ export const MONSTERS = {
     ],
   },
   drake: {
-    skin: 'flesh',
+    feel: 'flesh',
     name: 'The Cinder Drake', mini: true, hp: 620, radius: 0.85, height: 1.6, scale: 0.98, offset: -0.2, body: [0.9, 1.7], poise: 150, speed: 2.5, turn: 3, moves: 'drake', skin: 'worn', entry: 'form', xp: 130,
     clips: { idle: 'idle', walk: 'walk', run: 'walk', hit: 'hit', death: 'death', rise: 'idle' }, deathRate: 1.8, runRate: 1.7, preferred: 3.0, sound: 'roar', orb: 1, linger: 2,
     attacks: [
@@ -109,7 +109,7 @@ export const MONSTERS = {
     ],
   },
   colossus: {
-    skin: 'stone',
+    feel: 'stone',
     name: 'The Crypt Colossus', boss: true, hp: 3000, radius: 0.95, height: 3.0, scale: 1.75, poise: 260, speed: 2.05, turn: 3, moves: 'human', skin: 'rock', entry: 'quake', xp: 420,
     clips: { idle: 'm_brute', walk: 'm_stomp', run: 'm_stomp', hit: 'hit', death: 'm_crumble', rise: 'm_yell' }, extra: ['m_dizzy'], runRate: 1.0, preferred: 2.3, stomp: 0.71, sound: 'stone', orb: 1,
     phases: [0.68, 0.34],

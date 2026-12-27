@@ -41,7 +41,7 @@ function land(foe, blow, dirX, dirZ) {
   sparks(foe.position.x - dirX * foe.def.radius * 0.6, y, foe.position.z - dirZ * foe.def.radius * 0.6, crit ? 14 : 8, blow.color, crit ? 5 : 3.4);
   hitStop(blow.heavy || crit ? 0.085 : 0.045);
   shakeCamera(blow.heavy ? 0.1 : 0.035);
-  playSound(blow.sound === 'burn' ? 'burn' : `hit_${blow.sound || 'swing_blade'}`.replace('swing_', '')); playSound(`on_${foe.def.skin || 'bone'}`); if (blow.heavy) playSound('weight'); if (crit) playSound('crit');
+  playSound(blow.sound === 'burn' ? 'burn' : `hit_${blow.sound || 'swing_blade'}`.replace('swing_', '')); playSound(`on_${foe.def.feel || 'bone'}`); if (blow.heavy) playSound('weight'); if (crit) playSound('crit');
   setCombo(comboMeter.hits);
   if (might.leech) healHero(amount * might.leech, true);
   if (hooks.onHit) hooks.onHit(foe, amount, blow);
