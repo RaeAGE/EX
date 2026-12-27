@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#07060a">
+<title>EX</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<script>
+// Classic script so failures are caught even when the modules never load.
+window.__errors = [];
+window.addEventListener('error', function (e) {
+  window.__errors.push(e.message || ('Could not load ' + ((e.target && (e.target.src || e.target.href)) || 'a file')));
+  var el = document.getElementById('loading-text');
+  if (el) el.textContent = 'The dungeon failed to load. Check your connection and refresh.';
+}, true);
+window.addEventListener('unhandledrejection', function (e) { window.__errors.push(String(e.reason)); });
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+
+<div id="touch" hidden>
+  <div id="stick"><div id="knob"></div></div>
+  <button id="btn-attack" class="act" aria-label="Attack"><svg viewBox="0 0 24 24"><path d="M20 3l-1 5-9 9-3-3 9-9zM5 13l6 6M8 16l-4 4"/></svg></button>
+  <button id="btn-dodge" class="act" aria-label="Dodge"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-3-5.700M16.500 2.500v4.500H12"/></svg></button>
+  <button id="btn-block" class="act" aria-label="Block"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.500V11c0 5-3 8-7 10-4-2-7-5-7-10V5.500z"/></svg></button>
+  <button id="btn-interact" class="act" aria-label="Interact" hidden><svg viewBox="0 0 24 24"><path d="M4 11h16v8H4zM4 11c0-4 2-6 4-6h8c2 0 4 2 4 6M12 10v4"/></svg></button>
+</div>
+
+<div id="select" hidden>
+  <h1>Choose your hero</h1>
+  <div id="picker"><div id="cards"></div><button id="enter">Enter the dungeon</button></div>
+</div>
+
+<div id="prompt" hidden></div>
+<div id="keys" hidden><b>WASD</b> move <b>Left click</b> swing <b>Right click</b> block <b>Space</b> dodge <b>F</b> fullscreen</div>
+<button id="debug-toggle" aria-label="Toggle performance readout">FPS</button>
+<pre id="debug" hidden></pre>
+<div id="loading"><div id="loading-text">Lighting the torches&hellip;</div><div id="bar"><i></i></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

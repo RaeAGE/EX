@@ -3,7 +3,7 @@
 ## Game Concept & Core Loop
 - **Genre:** Offline Top-Down Isometric PvE Extraction Action RPG (Hades / Diablo / Dark and Darker inspired).
 - **Loop:** Camp (permanent Stash & Loadout via `localStorage`) -> Explore compact modular 3D dungeon rooms (real-time melee/ranged combat, block, dodge-roll) -> Scavenge randomized loot (Common/Rare/Epic/Legendary) into run Backpack -> Extract at mid-level portal OR push to Level Boss. Death forfeits unextracted Backpack loot.
-- **Art Style:** Stylized 3D low-poly using free CC0/CC-BY `.glb` assets in `./assets/`, unified by dramatic torch lighting, shadows, and `FogExp2`. Dropped loot emits rarity light beams (White, Blue, Purple, Gold).
+- **Art Style:** Semi-realistic dark fantasy (cold blue stone, warm fire pools, burning weapon trails, realistic proportions; original designs only) using free CC0/CC-BY `.glb` assets in `./assets/`, unified by dramatic torch lighting, shadows, and `FogExp2`. Dropped loot emits rarity light beams (White, Blue, Purple, Gold).
 - **Paper-Doll Gear:** Weapons/shields/hats attach directly to character bone sockets; armor slots adjust visual accents/stats.
 
 ## Camera & Combat Feel
@@ -27,7 +27,20 @@
 - Keep modules small and focused (under ~300 lines each): split systems (`loot.js`, `inventory.js`, `enemies.js`, `dungeon.js`, `save.js`, `audio.js`, etc.) as needed.
 - Reuse existing helpers (`scene`, `camera`, `controls`, `audio`) instead of duplicating logic.
 - **Current Files** (always list exact exports so files don't need to be re-read):
-  - (Empty repo — create `index.html`, `styles.css`, `controls.js`, `world.js`, `player.js`, `main.js` in Phase 1 and list exports here.)
+  - `index.html` / `styles.css` — canvas, touch buttons, hero select, prompt, FPS readout, loading screen, importmap, early `window.__errors` capture.
+  - `main.js` — loads assets, runs the frame loop, switches between hero select and play (no exports).
+  - `world.js` — `canvas, renderer, scene, camera, heroLight, SCREEN_UP, SCREEN_RIGHT, resize(), lowerResolution(), shakeCamera(amount), updateCamera(dt, target, velocity, snap), updateSelectCamera(dt, target, snap)`
+  - `controls.js` — `controls {mode, moveX, moveY, pointerX, pointerY, block}, consume(action), initControls(canvas), updateControls(dt)`; actions: `attack`, `dodge`, `interact`.
+  - `heroes.js` — `HEROES` (per-hero stats, combo timings, trail colors, cape), `loadHeroes(manager)`; each hero: `{def, root, bones, blades, cape, mixer, current, holding, play(), playHalf(), idle(), update(dt)}`.
+  - `player.js` — `player {position, velocity, yaw, state, nearby, hero}, setPlayerHero(hero), updatePlayer(dt)`; states: `move`, `attack`, `dodge`, `block`.
+  - `select.js` — `isSelecting(), initSelect(heroes, onEnter), openSelect(), updateSelect(dt, snap)`; remembers the last hero in `localStorage` key `ex.hero`.
+  - `cape.js` — `Cape(hero, {color, top, length, w0, w1})` with `mesh, reset(), update(dt)` (cloth simulation).
+  - `trail.js` — `initTrails(manager), placeFissure(x, z, size, turn), crackFloor(x, z, size, color), setTrailColors(colors), traceBlades(blades, cutting), updateTrails(dt)`
+  - `dungeon.js` — `colliders, interactables, resolveCollisions(pos, radius), buildDungeon(manager, openHeroSelect)`
+  - `effects.js` — `initEffects(), addFire(x, y, z, {size, power, offX, offZ, soul}), dust(x, z, dirX, dirZ, amount), sparks(x, y, z, amount, color, force), updateEffects(dt)`
+  - `audio.js` — `unlockAudio(), playSound(name)`; names: `swing, heavy, dodge, step, block, slam`.
+  - `debug.js` — `initDebug(), updateDebug(dt)`
+  - `assets/` — `knight.glb`, `warden.glb`, `huntress.glb` (bodies, shared skeleton, meshes named by material), `moves.glb` (19 shared clips), and `.webp` textures. All CC0 or made for this game, see `assets/CREDITS.md`.
 
 ## 60 FPS Performance & Guardrails
 - **Renderer Caps:** `renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))`, `antialias: false`, `powerPreference: 'high-performance'`. Max 1 shadow-casting directional light (`1024x1024` shadow map max) and no heavy post-processing.
