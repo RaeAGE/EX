@@ -33,7 +33,7 @@ export function initGame(list) {
   for (const hero of heroes) { const prompt = { x: 0, z: 0, range: 1.7, on: false, label: () => talk(hero), use: () => switchTo(hero.def.id) }; interactables.push(prompt); resting.push({ hero, prompt, clip: '' }); }
   initPanels({
     descend, done: () => {}, abandon: () => finish(true, true), built: (id) => { dressRefuge(); showToast(`${id === 'hearth' ? 'The hearth' : `The ${id}`} grows`); sparks(player.position.x, 1.2, player.position.z, 24, 0xffc04a, 5); },
-    gear: (it) => { if (!run.active) { applyGear(); player.hero.holding = false; player.hero.play(it && it.slot === 'weapon' ? player.hero.def.combo[0].clip : 'h_cheer', 0.15, 1.2, 0); cheer = 1.5; } }, switch: switchTo,
+    gear: (it) => { if (!run.active) { applyGear(); player.hero.play(it && it.slot === 'weapon' ? player.hero.def.combo[0].clip : 'h_cheer', 0.15, 1.2, 0); cheer = 1.5; } }, switch: switchTo,
     bless(b) { run.blessings.push(b.id); b.take(run); refreshRunHud(); showToast(b.name, '#9fffc8'); column(player.position.x, player.position.z, 1, 0x33ff73); flourish(player.position.x, player.position.z, 3, 0x4dffa0); },
   });
 }
@@ -45,7 +45,7 @@ export function openStation(name) {
   else if (name === 'blessing') { if (!isPanelOpen()) openPanel('blessing', threeBlessings(run.blessings)); }
   else { const s = POSES[name]; if (s) movePlayer(...s); openPanel(name, name === 'descend' ? save.depth : null); }
 }
-export function pause() { if (run.active && !vitals.dead && !isPanelOpen() && !busy) openPanel('pause'); }
+export function pause() { if (!vitals.dead && !isPanelOpen() && !busy) openPanel(run.active ? 'pause' : 'settings'); }
 
 /** The two who stay home sit by the fire when tired, and keep busy when they're fresh. */
 function settle() {
@@ -54,7 +54,7 @@ function settle() {
     const { hero } = r, id = hero.def.id, mine = id === save.active, home = !run.active; hero.root.visible = mine || home; r.prompt.on = !mine && home;
     if (hero.cape) hero.cape.mesh.visible = hero.root.visible; if (mine) { r.clip = ''; continue; }
     const s = REST_SPOTS[heroSave(id).fatigue > 25 ? bench++ : work++]; r.clip = s.clip;
-    hero.holding = false; hero.root.position.set(s.x, 0, s.z); hero.root.rotation.y = s.yaw; hero.play(s.clip, 0.2, 1); hero.update(0); if (hero.cape) hero.cape.reset(); r.prompt.x = s.x; r.prompt.z = s.z;
+    hero.root.position.set(s.x, 0, s.z); hero.root.rotation.y = s.yaw; hero.play(s.clip, 0.2, 1); hero.update(0); if (hero.cape) hero.cape.reset(); r.prompt.x = s.x; r.prompt.z = s.z;
   }
 }
 function takeControl(id) { save.active = id; const hero = heroes.find((h) => h.def.id === id); traceBlades([], false); setPlayerHero(hero); $('hero-name').textContent = hero.def.name; showFace(id); }

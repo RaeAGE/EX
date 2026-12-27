@@ -2,6 +2,7 @@ import { save, heroSave, xpNeeded, isTired, canPay, MATERIALS, STATIONS, MAX_STA
 import { RARITY, ABILITIES, SLOT_NAMES, heroStats } from './items.js';
 import { HEROES } from './heroes.js';
 import { AREAS } from './crypt.js';
+import { VOLUMES, volumeOf } from './audio.js';
 import { icon, itemIcon, slotIcon, SKILL_ICONS } from './icons.js';
 
 // What each menu looks like. Every station is its own object: a scorched plate, a chest, a carved
@@ -16,6 +17,10 @@ const sheet = (skin, title, sub, body, { wide = false, shut = true, foot = '' } 
 const pips = (n, max, cls) => `<span class="pips ${cls}">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="lit"' : ''}></i>`).join('')}</span>`;
 /** Energy left, shown as a candle burning down. */
 const candle = (fatigue) => { const left = 100 - fatigue; return `<span class="candle${fatigue >= TIRED ? ' out' : ''}" title="${left}% energy"><i style="height:${12 + left * 0.88}%"></i></span>`; };
+
+const dials = () => `<div class="dials">${VOLUMES.map(([k, name]) => `<button class="dial" data-do="vol" data-v="${k}" style="--n:${volumeOf(k)}"><span>${name}</span><span class="track"><i></i></span><b>${volumeOf(k) || 'Off'}</b></button>`).join('')}</div>`;
+/** What the pad's buttons do here; only shown while a gamepad is in use. */
+const padHints = (list) => `<p class="hints">${list.map(([k, t]) => `<kbd>${k}</kbd>${t}`).join('')}</p>`;
 
 function station(id) {
   const n = save.base[id], s = STATIONS[id];
@@ -52,7 +57,7 @@ export const VIEWS = {
     const h = heroSave(), { gear } = h, all = [...save.stash].sort((a, b) => b.rarity - a.rarity), it = save.stash.find((k) => k.id === picked) || Object.values(gear).find((k) => k && k.id === picked), worn = it && gear[it.slot] && gear[it.slot].id === it.id, now = it && gear[it.slot], room = stashSize();
     return sheet('wood', 'The Vault', `${save.stash.length} of ${room} stored`, `${purse()}<div class="split"><div><div class="doll">${Object.keys(SLOT_NAMES).map((s) => `<div><span>${SLOT_NAMES[s]}</span>${gear[s] ? tile(gear[s], picked === gear[s].id) : `<div class="tile bare">${slotIcon(s)}</div>`}</div>`).join('')}</div>
       <div class="chest">${all.map((k, i) => tile(k, picked === k.id, i)).join('')}${'<div class="tile bare"></div>'.repeat(Math.max(0, Math.min(room, Math.max(12, Math.ceil(all.length / 6) * 6)) - all.length))}</div></div>
-      <aside>${it ? `${itemCard(it, worn ? null : now)}<div class="acts">${worn ? button('Take off', 'unequip', { value: it.slot, off: save.stash.length >= room }) : button('Wear', 'equip', { main: true, value: it.id })}${worn ? '' : `<button class="btn melt" data-do="salvage" data-v="${it.id}"><span>Melt</span>${mats(RARITY[it.rarity].salvage)}</button>`}</div>` : `<div class="card hint">${icon('crown')}<p>${all.length ? 'Pick a piece to look it over.' : 'Empty. Bring something back from the crypt.'}</p></div>`}</aside></div>${station('vault')}`, { wide: true });
+      <aside>${it ? `${itemCard(it, worn ? null : now)}<div class="acts">${worn ? button('Take off', 'unequip', { value: it.slot, off: save.stash.length >= room }) : button('Wear', 'equip', { main: true, value: it.id })}${worn ? '' : `<button class="btn melt" data-do="salvage" data-v="${it.id}"><span>Melt</span>${mats(RARITY[it.rarity].salvage)}</button>`}</div>` : `<div class="card hint">${icon('crown')}<p>${all.length ? 'Pick a piece to look it over.' : 'Empty. Bring something back from the crypt.'}</p></div>`}</aside></div>${station('vault')}`, { wide: true, foot: it ? padHints([['A', worn ? 'Take off' : 'Wear'], ...(worn ? [] : [['X', 'Melt']]), ['B', 'Close']]) : '' });
   },
   shrine() {
     const h = heroSave(), s = heroStats(heroDef()), full = h.level >= MAX_LEVEL, part = full ? 1 : h.xp / xpNeeded(h.level);
@@ -75,7 +80,8 @@ export const VIEWS = {
       <div class="who">${portrait(r.hero, 'large')}<h3>${heroDef(r.hero).name}</h3><p class="lv">Level <b id="lv">${r.levelFrom}</b></p><div class="xpbar"><i id="xp" style="transform:scaleX(${r.xpFrom})"></i></div><p>+<b data-count="${r.xp}">0</b> experience</p><p class="tally">${icon('skull')}${r.slain} slain in ${r.time}</p>${candle(heroSave(r.hero).fatigue)}<p>${isTired(r.hero) ? 'Worn out. Let someone else go next.' : `${100 - heroSave(r.hero).fatigue}% energy left`}</p></div></div>
       ${r.unlocked || r.trophies.length ? `<div class="news">${r.unlocked ? `<p data-news>${icon('crown')}Depth ${r.unlocked} is open</p>` : ''}${r.trophies.map((t) => `<p data-news>${icon('skull')}New trophy on the wall: ${t}</p>`).join('')}</div>` : ''}`, { wide: true, shut: false, foot: button('Come home', 'done', { main: true }) });
   },
+  settings() { return sheet('iron small', 'Sound', '', dials(), { foot: button('Done', 'close', { main: true }) }); },
   pause() {
-    return sheet('iron small', 'Paused', '', '<p>The crypt holds its breath. Walk away now and everything in your pack stays behind.</p>', { foot: `${button('Abandon', 'abandon')}${button('Fight on', 'close', { main: true })}` });
+    return sheet('iron small', 'Paused', '', '<p>The crypt holds its breath. Walk away now and everything in your pack stays behind.</p>' + dials(), { foot: `${button('Abandon', 'abandon')}${button('Fight on', 'close', { main: true })}` });
   },
 };

@@ -9,7 +9,7 @@ import { buildCrypt, updateCrypt } from './crypt.js';
 import { loadHeroes } from './heroes.js';
 import { initSelect, openSelect, updateSelect, isSelecting } from './select.js';
 import { updatePlayer, player } from './player.js';
-import { unlockAudio, cycleSound, soundLevel } from './audio.js';
+import { unlockAudio } from './audio.js';
 import { updateMusic, setMood } from './music.js';
 import { vitals, foes, worldTime, updateCombat } from './combat.js';
 import { initHazards, updateHazards } from './hazards.js';
@@ -18,13 +18,15 @@ import { initAbilities, updateAbilities } from './abilities.js';
 import { initLoot, updateLoot } from './loot.js';
 import { initRun, updateRun, run } from './run.js';
 import { initGame, updateGame, openStation, enterRefuge, pause } from './game.js';
-import { isPanelOpen, isStation, updatePanel } from './panels.js';
+import { isPanelOpen, isStation, openPanel, updatePanel } from './panels.js';
 import { updateFx } from './uifx.js';
 import { loadPet, updatePet } from './pet.js';
 import { updateYard } from './training.js';
 import { loadSave } from './save.js';
-import { updateHud, showToast } from './hud.js';
+import { updateHud, updateManaHud } from './hud.js';
 import { initDebug, updateDebug } from './debug.js';
+import { initSpells, updateSpells, mana, SPELLS } from './spells.js';
+import { updateTips } from './tips.js';
 
 const $ = (id) => document.getElementById(id);
 const promptEl = $('prompt'), interactBtn = $('btn-interact');
@@ -33,8 +35,7 @@ let last = 0, shownPrompt = null, slowTime = 0, warmup = 3;
 initControls(canvas);
 initDebug();
 for (const type of ['pointerdown', 'touchend', 'keydown']) addEventListener(type, unlockAudio);
-$('sound').dataset.level = soundLevel();
-$('sound').addEventListener('pointerup', (e) => { e.preventDefault(); showToast(cycleSound()); $('sound').dataset.level = soundLevel(); $('sound').blur(); });
+$('sound').addEventListener('pointerup', (e) => { e.preventDefault(); $('sound').blur(); if (!isPanelOpen() && !vitals.dead) openPanel('settings'); });
 $('pause').addEventListener('pointerup', (e) => { e.preventDefault(); $('pause').blur(); pause(); });
 
 function updatePrompt() {
@@ -57,7 +58,7 @@ function guardFrameRate(raw) {
 
 function play(dt) {
   if (isPanelOpen()) { // menus stop the fight, but home goes on around them
-    updatePanel(); updateHud(0, vitals, foes); if (run.active) return 0;
+    updatePanel(dt); updateHud(0, vitals, foes); if (run.active) return 0;
     player.hero.update(dt); if (player.hero.cape) player.hero.cape.update(dt); updateRefuge(dt); updatePet(dt, true); updateGame(dt, true);
     if (isStation()) updateShowcase(dt, player.position, 0.17); return dt;
   }
@@ -66,14 +67,14 @@ function play(dt) {
   updatePlayer(slowed);
   updateMonsters(slowed);
   updateHazards(slowed);
-  updateAbilities(slowed);
+  updateAbilities(slowed); updateSpells(slowed);
   updateRun(slowed);
   updateLoot(slowed);
   updateCombat(slowed);
   if (run.active) updateCrypt(slowed, player.position.x, player.position.z); else updateRefuge(slowed);
   updatePet(slowed, !run.active); updateYard(slowed, !run.active);
   updateCamera(dt, player.position, player.velocity);
-  updateHud(dt, vitals, foes);
+  updateHud(dt, vitals, foes); updateManaHud(mana, SPELLS); updateTips(dt);
   updateGame(dt);
   return slowed;
 }
@@ -81,7 +82,7 @@ function play(dt) {
 function step(dt) {
   updateControls(dt);
   let world = dt;
-  if (isSelecting()) { updateSelect(dt); updateRefuge(dt); } else world = play(dt);
+  if (isSelecting() && isPanelOpen()) updatePanel(dt); else if (isSelecting()) { if (consume('back')) openPanel('settings'); updateSelect(dt); updateRefuge(dt); } else world = play(dt);
   cullAreas();
   updateEffects(world);
   updateTrails(world);
@@ -109,7 +110,7 @@ async function start() {
   const [heroes] = await Promise.all([loadHeroes(manager), loadMonsters(manager), loadKit(manager), loadPet(manager)]);
   buildRefuge(openStation);
   buildCrypt();
-  initAbilities(); initLoot();
+  initAbilities(); initLoot(); initSpells();
   for (const h of heroes) scene.add(h.root);
   initGame(heroes);
   initRun((what) => openStation(what));

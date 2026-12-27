@@ -3,29 +3,31 @@ import { save, writeSave, heroSave, canPay, pay, weaponCost, weaponCap, stationC
 import { RARITY } from './items.js';
 import { VIEWS } from './views.js';
 import { burst, shake, pop, countUp, sequence, stopSequence } from './uifx.js';
-import { playSound } from './audio.js';
+import { playSound, setVolume, volumeOf } from './audio.js';
 
 // Runs the menus: opening, choosing, and the show that goes with it. Works by touch, mouse, keyboard
-// and gamepad: the stick moves the highlight, A or E chooses, B or Escape goes back.
+// and gamepad: the stick or D-pad moves the highlight, A or E chooses, B or Escape goes back.
 const root = document.getElementById('panel'), $ = (q) => root.querySelector(q), $$ = (q) => [...root.querySelectorAll(q)];
-const GLOW = ['#dfe6ee', '#6aa8ff', '#c07bff', '#ffb84a'], OPENING = { forge: 'slamUi', vault: 'chest', shrine: 'bless', hearth: 'page', descend: 'page', blessing: 'bless', pause: 'slamUi', result: 'slamUi' };
-let current = null, args = null, picked = null, tilt = 0, hooks = {}, locked = false, armed = 0;
+const GLOW = ['#dfe6ee', '#6aa8ff', '#c07bff', '#ffb84a'], OPENING = { forge: 'slamUi', vault: 'chest', shrine: 'bless', hearth: 'page', descend: 'page', blessing: 'bless', pause: 'slamUi', settings: 'slamUi', result: 'slamUi' };
+let current = null, args = null, picked = null, hot = null, tiltX = 0, tiltY = 0, hold = 0, hooks = {}, locked = false, armed = 0;
 
 export const isPanelOpen = () => !root.hidden;
 /** True for the refuge's stations, which are shown beside a live view of the hero. */
 export const isStation = () => !root.hidden && ['forge', 'vault', 'shrine', 'hearth', 'descend'].includes(current);
 export function initPanels(callbacks) {
   hooks = callbacks;
-  root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) act(b); else if (e.target === root && !locked) closePanel(); });
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && b.dataset.do === 'vol') { const r = b.querySelector('.track').getBoundingClientRect(); turnDial(b, Math.round((e.clientX - r.left) / r.width * 10)); } else if (b && !b.disabled) act(b); else if (e.target === root && !locked) closePanel(); });
+  root.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') light(null); });
 }
 export function openPanel(name, data = null) {
   current = name; args = data; picked = null; locked = name === 'blessing' || name === 'result'; armed = performance.now() + (name === 'blessing' ? 900 : locked ? 500 : 0);
-  clearPresses(); tilt = 1; root.hidden = false; root.className = `at-${name}`; document.body.classList.add('menu'); document.body.classList.toggle('station', isStation()); playSound(OPENING[name]);
+  clearPresses(); hot = null; tiltX = tiltY = 9; hold = 0.4; // whatever was held to get here doesn't count
+  root.hidden = false; root.className = `at-${name}`; document.body.classList.add('menu'); document.body.classList.toggle('station', isStation()); playSound(OPENING[name]);
   if (name === 'vault') { const first = Object.values(heroSave().gear).find(Boolean) || save.stash[0]; if (first) picked = first.id; }
   draw(); const s = $('.sheet'); if (s) s.classList.add('enter');
   stopSequence(); if (name === 'result') show(data); else if (name === 'blessing') sequence([[420, () => playSound('page')], [130, () => playSound('page')], [130, () => playSound('page')]]);
 }
-export function closePanel() { if (root.hidden) return; root.hidden = true; stopSequence(); document.body.classList.remove('menu', 'station'); clearPresses(); current = null; if (hooks.closed) hooks.closed(); }
+export function closePanel() { if (root.hidden) return; root.hidden = true; stopSequence(); document.body.classList.remove('menu', 'station'); clearPresses(); current = null; hot = null; if (hooks.closed) hooks.closed(); }
 
 /** The end-of-run reveal: haul counts up, finds land one by one, experience fills, levels burst. */
 function show(r) {
@@ -58,28 +60,53 @@ const ACTS = {
 };
 function act(b) { if (performance.now() < armed) return; const what = b.dataset.do; if (what === 'close' || what === 'done') playSound('click'); ACTS[what](b.dataset.v, b); }
 
-function draw() {
-  const pane = $('.scroll'), y = pane ? pane.scrollTop : 0, was = document.activeElement && root.contains(document.activeElement) ? document.activeElement.dataset : null, mark = was && [was.do, was.v];
-  root.innerHTML = VIEWS[current](args, picked); if ($('.scroll')) $('.scroll').scrollTop = y;
-  if (controls.mode === 'touch') return;
-  const all = choices(), same = mark && all.find((b) => b.dataset.do === mark[0] && b.dataset.v === mark[1]);
-  const first = same || $('.main:not(:disabled)') || all.find((b) => !b.classList.contains('x')) || all[0]; if (first) first.focus({ preventScroll: true });
-}
-const choices = () => $$('button:not(:disabled)');
+/** What the highlight can land on. The corner X is only for fingers and mice, unless it is all there is: B already closes. */
+const choices = () => { const all = $$('button:not(:disabled)'), rest = all.filter((b) => !b.classList.contains('x')); return rest.length ? rest : all; };
+const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+/** Puts the highlight on a button. It is drawn by our own class, because phones hide the browser's focus ring after a touch. */
+function light(b) { if (hot) hot.classList.remove('hot'); hot = b; if (b) { b.classList.add('hot'); b.focus({ preventScroll: true }); } }
+const isLit = () => hot && root.contains(hot);
 
-/** Moves the highlight to the nearest button in a direction. */
-function shift(dx, dy) {
-  const all = choices(), from = root.contains(document.activeElement) ? document.activeElement : null; if (!from) { if (all[0]) all[0].focus(); return; }
-  const a = from.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, score = Infinity;
-  for (const b of all) {
-    if (b === from) continue; const r = b.getBoundingClientRect(), x = r.left + r.width / 2 - ax, y = r.top + r.height / 2 - ay, along = x * dx + y * dy, off = Math.abs(x * dy) + Math.abs(y * dx);
-    if (along < 4) continue; const s = along + off * 2; if (s < score) { score = s; best = b; }
-  }
-  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest' }); playSound('click'); }
+function draw() {
+  const pane = $('.scroll'), y = pane ? pane.scrollTop : 0, mark = isLit() && [hot.dataset.do, hot.dataset.v, ...middle(hot.getBoundingClientRect())];
+  root.innerHTML = VIEWS[current](args, picked); if ($('.scroll')) $('.scroll').scrollTop = y; hot = null;
+  if (controls.mode === 'touch') return;
+  const all = choices(); let next = mark && all.find((b) => b.dataset.do === mark[0] && b.dataset.v === mark[1]);
+  if (mark && (!next || stay)) { let near = Infinity; const items = all.filter((b) => b.dataset.do === 'pick'); for (const b of current === 'vault' && items.length ? items : all) { const [x, z] = middle(b.getBoundingClientRect()), d = Math.hypot(x - mark[2], z - mark[3]); if (d < near) { near = d; next = b; } } } // what was here is gone: take the closest, and never slide from melting onto building
+  light(next || first(all)); if (current === 'vault' && !picked && hot && hot.dataset.do === 'pick') { picked = hot.dataset.v; draw(); } // always show what is highlighted
 }
-export function updatePanel() {
-  const x = Math.abs(controls.moveX) > 0.5 ? Math.sign(controls.moveX) : 0, y = Math.abs(controls.moveY) > 0.5 ? -Math.sign(controls.moveY) : 0;
-  if ((x || y) && !tilt) shift(y ? 0 : x, y); tilt = x || y;
-  if (consume('jump') || consume('interact')) { const b = document.activeElement; if (b && root.contains(b) && b.dataset.do && !b.disabled) act(b); }
-  else if ((consume('dodge') || consume('back')) && !locked) closePanel();
+let stay = false; // set while an item moves between chest and hero, so the highlight stays put instead of chasing it
+const first = (all) => (picked && all.find((b) => b.dataset.do === 'pick' && b.dataset.v === picked)) || $('.main:not(:disabled)') || all[0];
+
+/** Moves the highlight to the nearest button in a direction, judged from edge to edge so big and small buttons line up. */
+function shift(dx, dy) {
+  const all = choices(); if (!isLit()) { light(first(all)); return; }
+  if (dx && hot.dataset.do === 'vol') { turnDial(hot, volumeOf(hot.dataset.v) + dx); return; }
+  const a = hot.getBoundingClientRect(), [ax, ay] = middle(a); let best = null, score = Infinity;
+  for (const b of all) {
+    if (b === hot) continue; const r = b.getBoundingClientRect(), [x, y] = middle(r); if ((x - ax) * dx + (y - ay) * dy < 6) continue;
+    const ahead = Math.max(0, dx ? (dx > 0 ? r.left - a.right : a.left - r.right) : (dy > 0 ? r.top - a.bottom : a.top - r.bottom)), aside = Math.max(0, dx ? Math.max(r.top - a.bottom, a.top - r.bottom) : Math.max(r.left - a.right, a.left - r.right)), drift = dx ? Math.abs(y - ay) : Math.abs(x - ax);
+    const s = ahead + aside * 2.5 + drift * 0.3; if (s < score) { score = s; best = b; }
+  }
+  const pane = $('.scroll'); if (!best) { if (pane && dy) pane.scrollBy(0, dy * 90); return; }
+  light(best); playSound('click'); if (best.dataset.do === 'pick' && picked !== best.dataset.v) { picked = best.dataset.v; draw(); } // looking at an item shows it
+  if (isLit()) hot.scrollIntoView({ block: 'nearest' });
+}
+
+/** A on the highlighted button. On an item it wears it or takes it off, since it is already being looked at. */
+function press() {
+  if (!isLit()) { light(first(choices())); return; }
+  if (hot.dataset.do !== 'pick') { if (!hot.disabled && hot.dataset.do !== 'vol') act(hot); return; }
+  const b = $('.acts .btn'); if (!b || b.disabled) { playSound('deny'); shake(hot, 4); return; } stay = true; act(b); stay = false;
+}
+function turnDial(b, n) { const was = volumeOf(b.dataset.v); setVolume(b.dataset.v, n); const now = volumeOf(b.dataset.v); b.style.setProperty('--n', now); b.querySelector('b').textContent = now || 'Off'; if (now !== was) playSound(b.dataset.v === 'effects' ? 'hit_blade' : 'click'); }
+
+/** Each frame a menu is open. */
+export function updatePanel(dt) {
+  // One axis at a time, with a little give so a shaky stick doesn't skip; holding a direction repeats.
+  const mx = controls.moveX, my = -controls.moveY, wide = Math.abs(mx) >= Math.abs(my), k = tiltX || tiltY ? 0.35 : 0.55, x = wide && Math.abs(mx) > k ? Math.sign(mx) : 0, y = !wide && Math.abs(my) > k ? Math.sign(my) : 0;
+  if (!x && !y) tiltX = tiltY = 0; else if (tiltX !== 9 && (x !== tiltX || y !== tiltY)) { tiltX = x; tiltY = y; hold = 0.36; shift(x, y); } else if ((hold -= dt) <= 0) { tiltX = x; tiltY = y; hold = 0.11; shift(x, y); }
+  const pane = $('.scroll'), look = controls.pad ? controls.pad.axes[3] || 0 : 0; if (pane && Math.abs(look) > 0.25) pane.scrollTop += look * 700 * dt;
+  if (consume('jump') || consume('interact')) press();
+  else if (consume('attack') && current === 'vault') { const melt = $('.melt:not(:disabled)'); if (melt) { light(melt); melt.scrollIntoView({ block: 'nearest' }); playSound('click'); } } else if ((consume('cancel') || consume('back')) && !locked) closePanel();
 }

@@ -65,7 +65,7 @@ function showOff(dt) {
   wait -= dt;
   if (demo === null) {
     if (wait > 0) return;
-    demo = 0; demoTime = 0; hero.holding = false;
+    demo = 0; demoTime = 0;
     hero.play(list[0].clip, 0.15, list[0].rate, list[0].from);
   }
   demoTime += dt;

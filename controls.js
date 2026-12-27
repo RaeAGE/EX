@@ -4,10 +4,12 @@ export const controls = {
   moveX: 0, moveY: 0,          // screen space: +x right, +y up, length 0..1
   pointerX: 0, pointerY: 0,    // mouse position in clip space, for aiming
   block: false,
+  magic: false,                // true while the hero has spells: LB then picks spells instead of blocking
+  pad: null,                   // the gamepad's state this frame, for menus
 };
 
 const BUFFER = 0.24;           // seconds a tap is remembered, so early presses still count
-const queued = { attack: 0, dodge: 0, jump: 0, interact: 0, flask: 0, back: 0 };
+const queued = { attack: 0, dodge: 0, jump: 0, interact: 0, flask: 0, back: 0, cancel: 0, spell1: 0, spell2: 0, spell3: 0 };
 const keys = new Set();
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const padPrev = [];
@@ -79,6 +81,7 @@ export function initControls(canvas) {
     if (e.code === 'KeyJ') press('attack');
     if (e.code === 'KeyE' || e.code === 'Enter') press('interact');
     if (e.code === 'KeyQ') press('flask');
+    if (/^Digit[123]$/.test(e.code)) press(`spell${e.code.slice(5)}`);
     if (e.code === 'Escape') press('back');
     if (e.code === 'KeyF' && document.fullscreenEnabled) {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
@@ -124,6 +127,7 @@ export function initControls(canvas) {
   bindButton('btn-jump', () => press('jump'));
   bindButton('btn-interact', () => press('interact'));
   bindButton('btn-flask', () => press('flask'));
+  for (let i = 1; i < 4; i++) bindButton(`btn-spell${i}`, () => press(`spell${i}`));
   bindButton('btn-block', () => { touchBlock = true; }, () => { touchBlock = false; });
 
   // Safari: no scroll, pinch, long-press menu, or double-tap zoom.
@@ -145,7 +149,10 @@ function readGamepad() {
     const now = pad.buttons[i].pressed;
     if (now && !padPrev[i]) {
       setMode('gamepad');
-      if (i === 2 || i === 7) press('attack');
+      const spell = controls.magic && pad.buttons[4] && pad.buttons[4].pressed && { 2: 1, 3: 2, 1: 3 }[i]; // LB held turns X, Y and B into spells
+      if (i === 1) press('cancel');
+      if (spell) press(`spell${spell}`);
+      else if (i === 2 || i === 7) press('attack');
       else if (i === 1 || i === 5) press('dodge');
       else if (i === 0) press('jump');
       else if (i === 3) press('interact');
@@ -165,7 +172,7 @@ function readGamepad() {
 /** Call once per frame before anything reads `controls`. */
 export function updateControls(dt) {
   for (const k in queued) queued[k] -= dt;
-  const pad = readGamepad();
+  const pad = controls.pad = readGamepad();
   let x = 0, y = 0;
   if (controls.mode === 'gamepad' && pad) {
     x = padX; y = padY;
@@ -180,5 +187,5 @@ export function updateControls(dt) {
   const len = Math.hypot(x, y);
   if (len > 1) { x /= len; y /= len; }
   controls.moveX = x; controls.moveY = y;
-  controls.block = mouseBlock || touchBlock || keys.has('KeyK') || !!(pad && (pad.buttons[4].pressed || pad.buttons[6].pressed));
+  controls.block = mouseBlock || touchBlock || keys.has('KeyK') || !!(pad && ((!controls.magic && pad.buttons[4].pressed) || pad.buttons[6].pressed));
 }

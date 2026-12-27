@@ -55,6 +55,15 @@ export function setRunHud(run, areas, pack) {
   runEl.innerHTML = `<div class="track">${pips}<span>Depth ${run.depth}</span></div><div class="carry">${Object.entries(pack.bag).filter(([, n]) => n).map(([k, n]) => `<span class="mat">${icon(k)}<b>${n}</b></span>`).join('')}${pack.items.length ? `<span class="mat">${icon('crown')}<b>${pack.items.length}</b></span>` : ''}</div><div class="flasks">${icon('flask').repeat(run.flasks)}<span>${run.flasks ? '' : 'No flasks'}</span></div>`;
   flaskBtn.dataset.n = run.flasks; flaskBtn.classList.toggle('out', !run.flasks);
 }
+const manaEl = $('mana'), spellEls = [...$('spells').children], spellBtns = [1, 2, 3].map((i) => $(`btn-spell${i}`)); let shownMana = -1, padKeys = null;
+/** The mage's mana bar, and which spells it can pay for. */
+export function updateManaHud(mana, spells) {
+  if (!mana.on) return;
+  const pad = document.body.classList.contains('pad'); if (pad !== padKeys) { padKeys = pad; spellEls.forEach((el, i) => { el.lastChild.textContent = pad ? `LB+${'XYB'[i]}` : i + 1; }); }
+  const now = Math.floor(mana.now); manaEl.classList.toggle('denied', mana.denied > 0); if (now === shownMana) return; shownMana = now;
+  manaEl.firstChild.style.transform = `scaleX(${mana.now / mana.max})`;
+  spells.forEach((s, i) => { const off = mana.now < s.cost; spellEls[i].classList.toggle('off', off); spellBtns[i].classList.toggle('off', off); });
+}
 const voices = new Map();
 /** A name, and sometimes a line of speech, floating over someone at home. */
 export function say(id, name, line, x, y, z, seen) {

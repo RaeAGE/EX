@@ -88,7 +88,7 @@ function mark(kind, mode, x, z, radius, yaw, life, color, owner) {
 }
 
 /** Warns about a circular blow landing in `time` seconds. */
-export function warnCircle(x, z, radius, time, owner) { return mark('warn', 0, x, z, radius, 0, time, 0xff2a12, owner); }
+export function warnCircle(x, z, radius, time, owner) { return mark('warn', 0, x, z, radius, 0, time, owner === null ? 0xffa030 : 0xff2a12, owner); }
 /** Warns about a sweep. `arc` is its full angle. */
 export function warnCone(x, z, radius, yaw, arc, time, owner) {
   const m = mark('warn', CONE, x, z, radius, yaw, time, 0xff2a12, owner);

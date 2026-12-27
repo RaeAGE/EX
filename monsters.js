@@ -1,3 +1,4 @@
+import { Melt } from './rig.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -56,6 +57,7 @@ class Monster {
       const name = materials[o.name] ? o.name : o.parent.name;
       o.material = materials[name]; o.castShadow = o.receiveShadow = name !== 'glow'; o.frustumCulled = false;
     });
+    const bones = []; body.traverse((o) => { if (o.isBone) bones.push(o); }); this.melt = new Melt(bones);
     this.mixer = new THREE.AnimationMixer(body); this.actions = {}; this.current = null;
     const loops = new Set([this.def.clips.idle, this.def.clips.walk, this.def.clips.run]);
     const wanted = new Set([...Object.values(this.def.clips), ...this.def.attacks.map((a) => a.clip), ...(this.def.extra || [])]);
@@ -69,8 +71,9 @@ class Monster {
   play(name, fade = 0.16, rate = 1, at = -1) {
     const next = this.actions[name], now = this.current;
     if (next === now && at < 0) { next.timeScale = rate; return; }
-    if (next !== now) { next.reset().setEffectiveWeight(1); if (now) next.crossFadeFrom(now, fade, false); }
-    if (at >= 0) next.time = at;
+    this.melt.restore();
+    if (next !== now) { if (now) now.stop(); next.reset().setEffectiveWeight(1); }
+    if (at >= 0) next.time = at; this.melt.change(now ? fade : 0);
     next.enabled = true; next.paused = false; next.timeScale = rate; next.play();
     this.current = next;
   }
@@ -87,7 +90,7 @@ class Monster {
     this.root.scale.setScalar(def.scale * (elite ? 1.16 : 1));
     this.uniforms.gone.value = 0; this.uniforms.flash.value = 0; this.uniforms.ice.value = 0;
     if (elite) this.uniforms.rim.value.setRGB(...elite.rim); else this.uniforms.rim.value.setRGB(0.16, 0.34, 0.42);
-    this.mixer.stopAllAction(); this.current = null;
+    this.melt.restore(); this.mixer.stopAllAction(); this.current = null;
     this.active = true; this.targetable = false; this.root.visible = true; this.attack = null;
     this.set('rise'); this.entry = ENTRY[def.entry];
     this.play(def.clips.rise, 0, this.entry.rate, this.entry.at);
@@ -264,7 +267,7 @@ class Monster {
     resolveCollisions(p, def.radius * 0.8);
     this.root.position.copy(p); this.root.rotation.y = this.yaw;
     this.root.visible = dist < 16; // off screen: no need to draw it
-    if (this.frozen <= 0) this.mixer.update(dt);
+    if (this.frozen <= 0) { this.melt.restore(); this.mixer.update(dt); this.melt.keep(); this.melt.solve(dt); }
   }
 
   /** Runs in a straight line. Meeting a wall or a pillar stuns the runner: bait it. */

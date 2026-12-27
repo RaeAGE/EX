@@ -14,6 +14,8 @@ import { flaskCount, flaskHeal, save } from './save.js';
 import { setPull } from './world.js';
 import { setMood } from './music.js';
 import { playSound } from './audio.js';
+import { tip } from './tips.js';
+import { mana } from './spells.js';
 
 // One trip through the crypt: seal the area, fight its waves, then loot, choose a blessing, leave or go deeper.
 // A star marks an elite. A question mark is swapped for something nastier at greater depths.
@@ -54,7 +56,7 @@ const hud = () => setRunHud(run, AREAS, pack);
 /** Drinks a flask. Returns false if there is nothing to drink or no need. */
 export function drinkFlask() {
   if (!run.active || run.flasks <= 0 || vitals.dead || vitals.hp >= vitals.max) return false;
-  run.flasks--; vitals.poison = 0; healHero(vitals.max * flaskHeal() / 100); flourish(vitals.position.x, vitals.position.z, 1.6, 0xff5a4a); playSound('drink'); hud(); return true;
+  run.flasks--; vitals.poison = 0; healHero(vitals.max * flaskHeal() / 100); flourish(vitals.position.x, vitals.position.z, 1.6, 0xff5a4a); playSound('drink'); hud(); if (!run.flasks) tip('empty'); return true;
 }
 
 function begin(i) {
@@ -124,6 +126,7 @@ export function updateRun(dt) {
   portal.update(dt); chest.update(dt);
   if (!run.active || vitals.dead) return;
   run.time += dt;
+  if (vitals.hp < vitals.max * 0.55 && run.flasks) tip('flask'); else if (mana.on && run.fighting) tip('spells');
   if (gift > 0 && (gift -= dt) <= 0) { onEvent('blessing'); return; }
   if (!run.fighting) {
     const i = areaAt(vitals.position.x, vitals.position.z, 1.7);

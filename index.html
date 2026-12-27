@@ -39,6 +39,9 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
   <button id="btn-jump" class="act" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500L12 5l6.500 6.500M6 21.500h12"/></svg></button>
   <button id="btn-block" class="act" aria-label="Block"><svg viewBox="0 0 24 24"><path d="M12 3l7 2.500V11c0 5-3 8-7 10-4-2-7-5-7-10V5.500z"/></svg></button>
   <button id="btn-flask" class="act" aria-label="Drink a flask" hidden><svg viewBox="0 0 24 24"><path d="M9.500 3h5M10.500 3v5.500L6 16.500A3.200 3.200 0 0 0 9 21h6a3.200 3.200 0 0 0 3-4.500L13.500 8.500V3M7.500 15h9"/></svg></button>
+  <button id="btn-spell1" class="act spell" aria-label="Flame Wave"><i></i></button>
+  <button id="btn-spell2" class="act spell" aria-label="Meteor"><i></i></button>
+  <button id="btn-spell3" class="act spell" aria-label="Fire Shield"><i></i></button>
   <button id="btn-interact" class="act" aria-label="Interact" hidden><svg viewBox="0 0 24 24"><path d="M4 11h16v8H4zM4 11c0-4 2-6 4-6h8c2 0 4 2 4 6M12 10v4"/></svg></button>
 </div>
 
@@ -48,7 +51,8 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
 </div>
 
 <div id="hud" hidden>
-  <div id="vitals"><span id="face"><b></b></span><b id="hero-name"></b><div id="hp"><i id="hp-ghost"></i><i id="hp-fill"></i><span id="hp-text"></span></div></div>
+  <div id="vitals"><span id="face"><b></b></span><b id="hero-name"></b><div id="hp"><i id="hp-ghost"></i><i id="hp-fill"></i><span id="hp-text"></span></div><div id="mana"><i></i></div></div>
+  <div id="spells"><div><i></i><b>1</b></div><div><i></i><b>2</b></div><div><i></i><b>3</b></div></div>
   <div id="run" hidden></div>
   <div id="boss" hidden><b></b><div><i></i></div></div>
   <div id="combo" hidden><b></b> hits</div>
@@ -62,8 +66,9 @@ window.addEventListener('unhandledrejection', function (e) { window.__errors.pus
 <div id="panel" hidden></div>
 <canvas id="fx"></canvas>
 
+<div id="tip" role="status"></div>
 <div id="prompt" hidden></div>
-<div id="keys" hidden><b>WASD</b> move <b>Left click</b> swing <b>Right click</b> block <b>Space</b> jump <b>Shift</b> dodge <b>E</b> use <b>Q</b> flask <b>Esc</b> pause <b>F</b> fullscreen</div>
+<div id="keys" hidden><b>WASD</b> move <b>Left click</b> swing <b>Right click</b> block <b>Space</b> jump <b>Shift</b> dodge <b>E</b> use <b>Q</b> flask<span class="magic"> <b>1 2 3</b> spells</span> <b>Esc</b> pause <b>F</b> fullscreen</div>
 <button id="sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="waves" d="M15 9a4 4 0 0 1 0 6M17.500 6.500a8 8 0 0 1 0 11"/><path class="cross" d="M15.500 9.500l5 5M20.500 9.500l-5 5"/></svg></button>
 <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13"/></svg></button>
 <button id="debug-toggle" aria-label="Toggle performance readout">FPS</button>

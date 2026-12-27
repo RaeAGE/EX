@@ -7,12 +7,12 @@ import { playSound } from './audio.js';
 // Who hurts whom, and how hard. Monsters register themselves in `foes`.
 export const foes = [];
 /** The hero's vital signs. `z` is height off the floor, `safe` covers the middle of a roll. */
-export const vitals = { hp: 100, max: 100, dead: false, safe: false, guarding: false, guardAge: 0, yaw: 0, position: new THREE.Vector3(), poison: 0, onHurt: null };
+export const vitals = { hp: 100, max: 100, dead: false, safe: false, guarding: false, guardAge: 0, yaw: 0, position: new THREE.Vector3(), poison: 0, ward: 1, onHurt: null };
 export const comboMeter = { hits: 0, timer: 0 };
 /** What level, skills, gear and blessings add up to for this run. */
 export const might = { damage: 1, crit: 0.08, critDamage: 1.6, armor: 0, speed: 1, leech: 0, lastStand: false, orbs: 1 };
 /** abilities.js listens here: a blow landed, a blow was guarded, and a death that might be refused. */
-export const hooks = { onHit: null, onGuard: null, onLethal: null };
+export const hooks = { onHit: null, onGuard: null, onLethal: null, onStruck: null };
 
 const COMBO_WINDOW = 2.4, PARRY_WINDOW = 0.2;
 let freeze = 0, poisonTick = 0;
@@ -41,7 +41,7 @@ function land(foe, blow, dirX, dirZ) {
   sparks(foe.position.x - dirX * foe.def.radius * 0.6, y, foe.position.z - dirZ * foe.def.radius * 0.6, crit ? 14 : 8, blow.color, crit ? 5 : 3.4);
   hitStop(blow.heavy || crit ? 0.085 : 0.045);
   shakeCamera(blow.heavy ? 0.1 : 0.035);
-  playSound(blow.heavy ? 'crunch' : 'hit');
+  playSound(blow.sound === 'burn' ? 'burn' : `hit_${blow.sound || 'swing_blade'}`.replace('swing_', '')); playSound(`on_${foe.def.skin || 'bone'}`); if (blow.heavy) playSound('weight'); if (crit) playSound('crit');
   setCombo(comboMeter.hits);
   if (might.leech) healHero(amount * might.leech, true);
   if (hooks.onHit) hooks.onHit(foe, amount, blow);
@@ -74,6 +74,9 @@ function nearest(foe, x, z) {
   }
   return near;
 }
+
+/** One blow on one monster, from something that flies or spreads. */
+export const strikeFoe = (foe, blow, dirX, dirZ) => land(foe, blow, dirX, dirZ);
 
 /** Hits every monster in a wedge in front of x,z that `struck` doesn't already hold. */
 export function strikeArc(x, z, yaw, reach, arc, blow, struck) {
@@ -124,7 +127,7 @@ export function nearestFoe(x, z, range, yaw, cone) {
 export function hurtHero(damage, x, z, { knock = 3, heavy = false, low = false, from = null, poison = 0 } = {}) {
   if (vitals.dead || vitals.safe || (low && vitals.position.y > 0.3)) return 'missed';
   const dx = vitals.position.x - x, dz = vitals.position.z - z, d = Math.hypot(dx, dz) || 1;
-  damage *= 1 - might.armor;
+  damage *= (1 - might.armor) * vitals.ward; if (vitals.ward < 1 && hooks.onStruck) hooks.onStruck();
   const facing = angleGap(Math.atan2(-dx, -dz), vitals.yaw) < 1.25;
   if (vitals.guarding && facing) {
     if (from && vitals.guardAge < PARRY_WINDOW) {

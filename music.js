@@ -13,8 +13,8 @@ const CHORDS = {
 const MOODS = {
   refuge: { bpm: 66, chords: 'refuge', pad: 0.055, bell: 0.09, melody: [19, null, 15, null, 12, null, 14, 15, null, null, 12, null, 10, null, 7, null] },
   crypt: { bpm: 60, chords: 'crypt', pad: 0.06, bell: 0.05, melody: [12, null, null, null, null, 13, null, null, 7, null, null, null, null, null, null, null] },
-  fight: { bpm: 108, chords: 'fight', pad: 0.045, drums: 1, bass: 0.2 },
-  boss: { bpm: 124, chords: 'boss', pad: 0.06, drums: 2, bass: 0.24, brass: 0.1 },
+  fight: { bpm: 88, chords: 'fight', pad: 0.05, drums: 1, bass: 0.06 },
+  boss: { bpm: 100, chords: 'boss', pad: 0.055, drums: 2, bass: 0.07, brass: 0.022 },
   victory: { bpm: 72, chords: 'refuge', pad: 0.07, bell: 0.12, melody: [12, null, 15, null, 19, null, 24, null, 22, null, 19, null, 24, null, null, null] },
 };
 const KICK = [[1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0], [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1]];
@@ -52,12 +52,12 @@ function playStep(bus, t, sixteenth) {
     note(bus, hz(root), t, len, mood.pad * 2.2, 'sine', 300, { attack: 0.3, wet: false });
   }
   if (mood.bell) { const m = mood.melody[(step + (bar % 2) * 3) % 16]; if (m !== null && (bar % 4 !== 3 || step < 9)) { note(bus, hz(D + 24 + m), t, 2.6, mood.bell, 'sine', 4000); note(bus, hz(D + 36 + m), t, 1.2, mood.bell * 0.25, 'triangle', 5000); } }
-  if (mood.bass) { const n = RIFF[step], loud = step % 4 === 0 ? 1 : 0.62; if (level > 0 || step % 2 === 0) note(bus, hz(root + (n > 12 ? n - 12 : n)), t, sixteenth * 1.3, mood.bass * loud, 'sawtooth', 300 + level * 120, { wet: false }); }
+  if (mood.bass) { const n = RIFF[step], loud = step % 4 === 0 ? 1 : 0.62; if (level > 0 || step % 2 === 0) note(bus, hz(root + (n > 12 ? n - 12 : n)), t, sixteenth * 1.3, mood.bass * loud, 'triangle', 420 + level * 60, { wet: false, attack: 0.02 }); }
   if (mood.drums) {
     const kit = Math.min(1, mood.drums - 1 + (level > 2 ? 1 : 0));
-    if (KICK[kit][step]) { thump(bus, t, 120, 38, 0.28, 0.75); rasp(bus, t, 300, 0.06, 0.25); }
-    if (TOM[kit][step]) thump(bus, t, 175 - (step % 5) * 14, 78, 0.2, 0.34);
-    if (step % 8 === 4) rasp(bus, t, 1500, 0.16, 0.34); if (step % 2 === 0) rasp(bus, t, 6500, 0.035, step % 4 ? 0.06 : 0.1);
+    if (KICK[kit][step]) { thump(bus, t, 88, 40, 0.34, 0.13); }
+    if (TOM[kit][step]) thump(bus, t, 140 - (step % 5) * 11, 72, 0.24, 0.05);
+    if (step % 8 === 4) rasp(bus, t, 900, 0.14, 0.022); // a brushed skin, not a snare
   }
   if (mood.brass && (step === 0 || step === 6 || (level > 0 && step === 11))) for (const n of [chord[0], chord[2], chord[3]]) note(bus, hz(D + 12 + n), t, sixteenth * 4.5, mood.brass * (1 + level * 0.15), 'sawtooth', 900 + level * 250, { attack: 0.03 });
 }

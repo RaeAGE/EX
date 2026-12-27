@@ -8,4 +8,6 @@ Everything here is free for personal and commercial use, and no credit is requir
 - Monster models, armor, weapons, capes, stone, floor seal, cracks and the hall itself were made for this game.
 - `fox.glb`: skeleton and animations from Mesh2Motion, CC0; body made for this game. Furniture, trophies, item icons, menu frames and hero portraits were made for this game.
 - Fonts: Grenze and Grenze Gotisch by Omnibus-Type, SIL Open Font License (see FONT_LICENSE.txt).
-- Music, sound effects, fire, mist and sparks are generated in code.
+- `staff.glb` and `spells.webp` were made for this game.
+- `sounds.mp3`: mixed for this game from public-domain (CC0) recordings: Kenney (kenney.nl), authors on OpenGameArt and Freesound as collected in the npm package `game-sound-effects`, and SFX Kit by Wyzowl.
+- Music, chimes, magic hums, fire, mist and sparks are generated in code.

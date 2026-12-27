@@ -10,6 +10,8 @@ import { heroStats, ABILITIES } from './items.js';
 import { setAbilities, onDodge } from './abilities.js';
 import { heroSave } from './save.js';
 import { drinkFlask } from './run.js';
+import { SPELLS, beginSpell, castSpell, fireBolt, resetMana } from './spells.js';
+import { tip } from './tips.js';
 
 const BLOCK_SPEED = 1.7, RADIUS = 0.42, JUMP_SPEED = 6.5, GRAVITY = 18.5;
 const DODGE_TIME = 0.56, ROLL_FROM = 0.14, ROLL_TO = 1.24; // the useful part of the roll clip
@@ -25,7 +27,7 @@ export const player = {
   hero: null,
 };
 
-let stateTime = 0, combo = 0, attack = null, lunged = false, landed = false, swings = 0, fallFrom = 0;
+let stateTime = 0, combo = 0, attack = null, lunged = false, landed = false, swings = 0, fallFrom = 0, began = 0, fired = false, list = null;
 let stepTimer = 0, comboTimer = 0, dashTimer = 0, landTimer = 0, rise = 0, safeTimer = 0, drinkTimer = 0, gettingUp = false;
 const struck = new Set();
 const dodgeDir = new THREE.Vector3(), wish = new THREE.Vector3(), aim = new THREE.Vector3(), point = new THREE.Vector3();
@@ -38,7 +40,7 @@ export function applyGear(hero = player.hero) {
   Object.assign(might, { damage: s.damage, crit: s.crit, critDamage: s.critDamage, armor: s.armor, speed: s.speed });
   setAbilities(s.abilities, 24 * s.damage);
   setTrailColors((blade && blade.ability && ABILITIES[blade.ability].trail) || def.trail);
-  resetVitals(s.health);
+  resetVitals(s.health); resetMana(!!def.magic); controls.magic = !!def.magic; document.body.classList.toggle('mage', controls.magic);
 }
 
 /** Swaps who the player controls, at full health. */
@@ -47,7 +49,7 @@ export function setPlayerHero(hero) {
   player.hero = hero;
   player.velocity.set(0, 0, 0); player.position.y = 0;
   combo = 0; drinkTimer = 0; dashTimer = comboTimer = safeTimer = landTimer = 0;
-  for (const a of [...def.combo, def.dash, def.counter, def.air]) a.color = def.glow;
+  for (const a of [...def.combo, def.dash, def.counter, def.air]) a.color = def.glow; list = def.combo;
   applyGear(hero); vitals.onHurt = onHurt;
   setState('move');
   hero.idle(0);
@@ -79,16 +81,17 @@ function aimYaw(reach = 3) {
 }
 
 function startAttack(next) {
-  attack = next; lunged = landed = false; swings = 0; struck.clear();
+  const { hero } = player, at = hero.current.upper.time, flows = hero.clip === next.clip && player.state === 'attack' && at > next.from && at < (next.cut ? next.cut[0] : next.fire) - 0.02;
+  attack = next; lunged = landed = fired = false; began = flows ? at : next.from; swings = 0; struck.clear(); // a combo that runs on in the same clip carries straight through
   fallFrom = player.position.y;
   player.yaw = aimYaw(attack.reach || attack.area + (attack.ahead || 0));
   setState('attack');
-  player.hero.holding = false;
-  player.hero.play(attack.clip, 0.07, attack.rate, attack.from);
+  hero.play(attack.clip, flows ? 0 : attack.fire ? 0.13 : 0.1, attack.rate, began);
 }
 function nextInCombo() {
-  const list = player.hero.def.combo;
-  if (comboTimer <= 0) combo = 0;
+  // The mage throws fire at range and falls back on her staff when someone is in her face.
+  const { def } = player.hero, near = def.casts && nearestFoe(player.position.x, player.position.z, 1.35, player.yaw, 6.3), wants = def.casts && !near ? def.casts : def.combo;
+  if (comboTimer <= 0 || wants !== list) combo = 0; list = wants;
   startAttack(list[combo]);
   combo = (combo + 1) % list.length;
 }
@@ -98,16 +101,14 @@ function startDodge() {
   else dodgeDir.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
   player.yaw = Math.atan2(dodgeDir.x, dodgeDir.z);
   setState('dodge');
-  player.hero.holding = false;
-  player.hero.play('roll', 0.06, (ROLL_TO - ROLL_FROM) / DODGE_TIME, ROLL_FROM);
+  player.hero.play('roll', 0.1, (ROLL_TO - ROLL_FROM) / DODGE_TIME, ROLL_FROM);
   playSound('dodge'); onDodge(player.position.x, player.position.z);
   dust(player.position.x, player.position.z, -dodgeDir.x, -dodgeDir.z, 7);
 }
 
 function startJump() {
   setState('jump'); rise = JUMP_SPEED;
-  player.hero.holding = false;
-  player.hero.play('jump', 0.07, 1.15, 0.13);
+  player.hero.play('jump', 0.1, 1.15, 0.13);
   playSound('jump');
   dust(player.position.x, player.position.z, 0, 0, 4);
 }
@@ -117,6 +118,7 @@ function tryActions(swing = nextInCombo) {
   if (consume('dodge')) { startDodge(); return true; }
   if (consume('flask') && drinkFlask()) { player.hero.playHalf('upper', 'h_drink', 0.08, 1.9, 0.15); drinkTimer = 0.55; }
   if (consume('jump')) { startJump(); return true; }
+  for (let i = 0; i < SPELLS.length; i++) if (consume(`spell${i + 1}`)) { const move = beginSpell(i); if (!move && controls.magic) tip('mana'); if (move) { startAttack(move); comboTimer = 0; return true; } }
   if (consume('attack')) { swing(); return true; }
   return false;
 }
@@ -127,6 +129,14 @@ function steer(speed, dt, response = 12) {
   const k = 1 - Math.exp(-response * dt);
   player.velocity.x += (wish.x * speed - player.velocity.x) * k;
   player.velocity.z += (wish.z * speed - player.velocity.z) * k;
+}
+
+/** Lets go of a bolt from the staff's crystal (or the open hand), or sets off a spell. */
+function release(a, hero) {
+  if (a.cast) { castSpell(a.cast, player.position.x, player.position.z, player.yaw); return; }
+  if (a.clip === 'h_cast') hero.bones.hand_l.getWorldPosition(point); else point.copy(hero.muzzle.at).applyMatrix4(hero.muzzle.bone.matrixWorld);
+  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), ahead = Math.max(0.3, (point.x - player.position.x) * fx + (point.z - player.position.z) * fz);
+  fireBolt(player.position.x + fx * ahead, THREE.MathUtils.clamp(point.y, 0.9, 1.35), player.position.z + fz * ahead, player.yaw, a.bolt);
 }
 
 /** The blade meets the floor: everything around the point is hit. */
@@ -144,12 +154,13 @@ function impact(a) {
 /** Called by combat.js when something gets through. */
 function onHurt(dirX, dirZ, knock, heavy) {
   player.velocity.x = dirX * knock; player.velocity.z = dirZ * knock;
+  if (player.hero.def.magic && !vitals.dead && nearestFoe(player.position.x, player.position.z, 1.6, 0, 6.3)) tip('close');
   if (vitals.dead) {
-    setState('dead'); player.position.y = 0; player.hero.holding = false;
+    setState('dead'); player.position.y = 0;
     player.hero.play('death', 0.1, 1.5, 0.1); playSound('fall');
   } else if (heavy && knock >= 6) {
     setState('knocked'); gettingUp = false; player.position.y = 0; player.yaw = Math.atan2(-dirX, -dirZ);
-    player.hero.holding = false; player.hero.play('knockdown', 0.06, 1.35, 0.04);
+    player.hero.play('knockdown', 0.1, 1.35, 0.04);
   }
 }
 
@@ -157,25 +168,27 @@ const STATES = {
   move(dt, hero) {
     const { def } = hero;
     if (tryActions(dashTimer > 0 ? dashAttack : nextInCombo)) return;
-    if (controls.block) { setState('block'); hero.holding = false; hero.playHalf('upper', def.guard, 0.07, 2.4, Math.max(0, def.guardHold - 0.25)); return; }
+    if (controls.block) { setState('block'); hero.playHalf('upper', def.guard, 0.11, 2.4, Math.max(0, def.guardHold - 0.25)); return; }
     steer(def.speed * might.speed * (drinkTimer > 0 ? 0.55 : 1), dt);
     const amount = wish.length();
     if (drinkTimer > 0) { // the arms drink while the legs keep going
-      drinkTimer -= dt; hero.holding = false; if (amount > 0.05) { turnTo(Math.atan2(wish.x, wish.z), 14, dt); hero.playHalf('lower', 'walk', 0.12, 1.7); }
+      drinkTimer -= dt; if (amount > 0.05) { turnTo(Math.atan2(wish.x, wish.z), 14, dt); hero.playHalf('lower', 'walk', 0.12, 1.7); }
     } else if (amount > 0.05) {
-      hero.holding = false; landTimer = 0;
+      landTimer = 0;
       turnTo(Math.atan2(wish.x, wish.z), 14, dt);
-      if (amount < 0.45) hero.play('walk', 0.18, 0.8 + amount * 2.2); else hero.play(def.run, 0.16, def.runRate * (0.55 + amount * 0.45));
+      if (amount < 0.45) hero.play(def.walk || 'walk', 0.18, 0.8 + amount * 2.2); else hero.play(def.run, 0.16, def.runRate * (0.55 + amount * 0.45));
       stepTimer -= dt * (0.4 + amount * 0.6);
       if (stepTimer <= 0) { stepTimer = 0.32; playSound('step'); if (amount > 0.6) dust(player.position.x, player.position.z, 0, 0, 1); }
     } else if (landTimer > 0) landTimer -= dt;
     else { hero.idle(); stepTimer = 0.08; }
   },
   attack(dt, hero) {
-    const a = attack, at = a.from + stateTime * a.rate; // where we are in the clip
-    wish.multiplyScalar(0.1);
+    const a = attack, at = began + stateTime * a.rate; // where we are in the clip
+    wish.multiplyScalar(a.fire ? 0.3 : 0.1);
     steer(hero.def.speed, dt, 9);
-    if (!lunged && at >= a.cut[0] - 0.06) {
+    if (a.fire) { // magic: the moment the hand or staff comes forward
+      if (!fired && at >= a.fire) { fired = true; release(a, hero); }
+    } else if (!lunged && at >= a.cut[0] - 0.06) {
       lunged = true;
       player.velocity.x += Math.sin(player.yaw) * (a.lunge || 0);
       player.velocity.z += Math.cos(player.yaw) * (a.lunge || 0);
@@ -185,12 +198,12 @@ const STATES = {
     if (a.impact) {
       if (fallFrom > 0) player.position.y = fallFrom * (1 - THREE.MathUtils.smoothstep(at, a.cut[0] - 0.02, a.impact));
       if (!landed && at >= a.impact) { landed = true; fallFrom = 0; player.position.y = 0; impact(a); }
-    } else if (at >= a.cut[0] && at <= a.cut[1] + 0.03) {
+    } else if (a.cut && at >= a.cut[0] && at <= a.cut[1] + 0.03) {
       if (a.times && swings === 0 && at > (a.cut[0] + a.cut[1]) / 2) { swings = 1; struck.clear(); playSound(a.sound); }
       strikeArc(player.position.x, player.position.z, player.yaw, a.reach, a.arc, a, struck);
     }
     // A roll can cut a swing short any time the blade isn't mid-sweep.
-    if ((at < a.cut[0] || at > a.cut[1]) && !fallFrom && consume('dodge')) { startDodge(); return; }
+    if ((!a.cut || at < a.cut[0] || at > a.cut[1]) && !fallFrom && consume('dodge')) { startDodge(); return; }
     if (at < a.next) return;
     comboTimer = 0.5;
     if (tryActions()) return;
@@ -213,7 +226,7 @@ const STATES = {
     if (player.position.y > 0.35 && consume('attack')) { startAttack(hero.def.air); return; }
     if (rise > 0 || player.position.y > 0) return;
     player.position.y = 0; landTimer = 0.34;
-    hero.play('land', 0.06, 1.7, 0.08);
+    hero.play('land', 0.09, 1.7, 0.08);
     dust(player.position.x, player.position.z, 0, 0, 6); playSound('thud');
     setState('move');
   },
@@ -283,6 +296,6 @@ export function updatePlayer(dt) {
   place();
   hero.update(dt);
   if (hero.cape) hero.cape.update(dt);
-  const at = player.state === 'attack' ? attack.from + stateTime * attack.rate : -1;
-  traceBlades(hero.blades, at >= 0 && at >= attack.cut[0] && at <= attack.cut[1]);
+  const at = player.state === 'attack' ? began + stateTime * attack.rate : -1;
+  traceBlades(hero.blades, at >= 0 && !!attack.cut && at >= attack.cut[0] && at <= attack.cut[1]);
 }
