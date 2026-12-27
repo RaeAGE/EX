@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { camera, heroLight, SCREEN_UP, SCREEN_RIGHT, shakeCamera } from './world.js';
 import { controls, consume } from './controls.js';
-import { resolveCollisions, interactables } from './dungeon.js';
+import { resolveCollisions, interactables } from './ground.js';
 import { dust, sparks } from './effects.js';
 import { traceBlades, crackFloor, setTrailColors } from './trail.js';
 import { playSound } from './audio.js';
-import { vitals, strikeArc, strikeCircle, nearestFoe, resetVitals } from './combat.js';
+import { vitals, might, strikeArc, strikeCircle, nearestFoe, resetVitals } from './combat.js';
+import { heroStats, ABILITIES } from './items.js';
+import { setAbilities, onDodge } from './abilities.js';
+import { heroSave } from './save.js';
+import { drinkFlask } from './run.js';
 
 const BLOCK_SPEED = 1.7, RADIUS = 0.42, JUMP_SPEED = 6.5, GRAVITY = 18.5;
 const DODGE_TIME = 0.56, ROLL_FROM = 0.14, ROLL_TO = 1.24; // the useful part of the roll clip
@@ -22,21 +26,29 @@ export const player = {
 };
 
 let stateTime = 0, combo = 0, attack = null, lunged = false, landed = false, swings = 0, fallFrom = 0;
-let stepTimer = 0, comboTimer = 0, dashTimer = 0, landTimer = 0, rise = 0, safeTimer = 0, gettingUp = false;
+let stepTimer = 0, comboTimer = 0, dashTimer = 0, landTimer = 0, rise = 0, safeTimer = 0, drinkTimer = 0, gettingUp = false;
 const struck = new Set();
 const dodgeDir = new THREE.Vector3(), wish = new THREE.Vector3(), aim = new THREE.Vector3(), point = new THREE.Vector3();
 const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
 const chestPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.9);
+
+/** Works out the hero's strength from level, skills and gear, and restores full health. */
+export function applyGear(hero = player.hero) {
+  const { def } = hero, s = heroStats(def, def.id), blade = heroSave(def.id).gear.weapon;
+  Object.assign(might, { damage: s.damage, crit: s.crit, critDamage: s.critDamage, armor: s.armor, speed: s.speed });
+  setAbilities(s.abilities, 24 * s.damage);
+  setTrailColors((blade && blade.ability && ABILITIES[blade.ability].trail) || def.trail);
+  resetVitals(s.health);
+}
 
 /** Swaps who the player controls, at full health. */
 export function setPlayerHero(hero) {
   const { def } = hero;
   player.hero = hero;
   player.velocity.set(0, 0, 0); player.position.y = 0;
-  combo = 0; dashTimer = comboTimer = safeTimer = landTimer = 0;
+  combo = 0; drinkTimer = 0; dashTimer = comboTimer = safeTimer = landTimer = 0;
   for (const a of [...def.combo, def.dash, def.counter, def.air]) a.color = def.glow;
-  setTrailColors(def.trail);
-  resetVitals(def.hp); vitals.onHurt = onHurt;
+  applyGear(hero); vitals.onHurt = onHurt;
   setState('move');
   hero.idle(0);
   place();
@@ -88,7 +100,7 @@ function startDodge() {
   setState('dodge');
   player.hero.holding = false;
   player.hero.play('roll', 0.06, (ROLL_TO - ROLL_FROM) / DODGE_TIME, ROLL_FROM);
-  playSound('dodge');
+  playSound('dodge'); onDodge(player.position.x, player.position.z);
   dust(player.position.x, player.position.z, -dodgeDir.x, -dodgeDir.z, 7);
 }
 
@@ -103,6 +115,7 @@ function startJump() {
 /** Starts whatever is queued. Dodging always wins. */
 function tryActions(swing = nextInCombo) {
   if (consume('dodge')) { startDodge(); return true; }
+  if (consume('flask') && drinkFlask()) { player.hero.playHalf('upper', 'h_drink', 0.08, 1.9, 0.15); drinkTimer = 0.55; }
   if (consume('jump')) { startJump(); return true; }
   if (consume('attack')) { swing(); return true; }
   return false;
@@ -145,9 +158,11 @@ const STATES = {
     const { def } = hero;
     if (tryActions(dashTimer > 0 ? dashAttack : nextInCombo)) return;
     if (controls.block) { setState('block'); hero.holding = false; hero.playHalf('upper', def.guard, 0.07, 2.4, Math.max(0, def.guardHold - 0.25)); return; }
-    steer(def.speed, dt);
+    steer(def.speed * might.speed * (drinkTimer > 0 ? 0.55 : 1), dt);
     const amount = wish.length();
-    if (amount > 0.05) {
+    if (drinkTimer > 0) { // the arms drink while the legs keep going
+      drinkTimer -= dt; hero.holding = false; if (amount > 0.05) { turnTo(Math.atan2(wish.x, wish.z), 14, dt); hero.playHalf('lower', 'walk', 0.12, 1.7); }
+    } else if (amount > 0.05) {
       hero.holding = false; landTimer = 0;
       turnTo(Math.atan2(wish.x, wish.z), 14, dt);
       if (amount < 0.45) hero.play('walk', 0.18, 0.8 + amount * 2.2); else hero.play(def.run, 0.16, def.runRate * (0.55 + amount * 0.45));
@@ -183,8 +198,8 @@ const STATES = {
   },
   dodge(dt, hero) {
     const f = Math.min(stateTime / DODGE_TIME, 1);
-    player.velocity.x = dodgeDir.x * hero.def.dodgeSpeed * (1 - f * f * 0.75);
-    player.velocity.z = dodgeDir.z * hero.def.dodgeSpeed * (1 - f * f * 0.75);
+    player.velocity.x = dodgeDir.x * hero.def.dodgeSpeed * (0.5 + might.speed * 0.5) * (1 - f * f * 0.75);
+    player.velocity.z = dodgeDir.z * hero.def.dodgeSpeed * (0.5 + might.speed * 0.5) * (1 - f * f * 0.75);
     if (f > 0.74 && consume('attack')) { dashAttack(); return; }
     if (f < 1) return;
     dust(player.position.x, player.position.z, dodgeDir.x, dodgeDir.z, 3);
@@ -230,11 +245,14 @@ const STATES = {
 function findNearby() {
   player.nearby = null;
   for (let i = 0; i < interactables.length; i++) {
-    const t = interactables[i];
+    const t = interactables[i]; if (t.on === false) continue;
     if (Math.hypot(t.x - player.position.x, t.z - player.position.z) < t.range) player.nearby = t;
   }
   if (player.nearby && player.state === 'move' && consume('interact')) player.nearby.use();
 }
+
+/** Puts the hero somewhere at once. */
+export function movePlayer(x, z, yaw = player.yaw) { player.position.set(x, 0, z); player.velocity.set(0, 0, 0); player.yaw = yaw; setState('move'); if (player.hero) { player.hero.idle(0); place(); player.hero.update(0); if (player.hero.cape) player.hero.cape.reset(); } syncVitals(); }
 
 function place() {
   player.hero.root.position.copy(player.position);
@@ -245,6 +263,7 @@ function place() {
 /** Tells combat.js where the hero is and whether they can be hurt. */
 function syncVitals() {
   const { state } = player;
+  vitals.velocityX = player.velocity.x; vitals.velocityZ = player.velocity.z;
   vitals.position.copy(player.position); vitals.yaw = player.yaw;
   vitals.safe = safeTimer > 0 || (state === 'dodge' && stateTime > SAFE_FROM && stateTime < SAFE_TO) || (state === 'knocked' && stateTime > 0.12);
   vitals.guarding = state === 'block'; vitals.guardAge = stateTime;

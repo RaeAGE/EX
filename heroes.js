@@ -64,7 +64,7 @@ export const HEROES = [
 ];
 
 const UPPER = /^(spine|neck|Head|clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/;
-const ONCE = new Set(['slam', 'blades', 'cross', 'staff', 'thrust', 'roll', 'hit', 'death', 'interact', 'guard_high', 'guard_low', 'swing', 'combo', 'dash', 'flip', 'jump', 'land', 'knockdown']);
+const ONCE = new Set(['slam', 'blades', 'cross', 'staff', 'thrust', 'roll', 'hit', 'death', 'interact', 'guard_high', 'guard_low', 'swing', 'combo', 'dash', 'flip', 'jump', 'land', 'knockdown', 'h_drink']);
 
 function makeMaterials(def, tex) {
   const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -161,9 +161,9 @@ export async function loadHeroes(manager) {
     if (name === 'worn') t.wrapS = t.wrapT = THREE.RepeatWrapping;
     tex[name] = t;
   };
-  const [moves, ...models] = await Promise.all([
-    loader.loadAsync('./assets/moves.glb'), ...HEROES.map((h) => loader.loadAsync(`./assets/${h.id}.glb`)),
+  const [moves, more, ...models] = await Promise.all([
+    loader.loadAsync('./assets/moves.glb'), loader.loadAsync('./assets/more_moves.glb'), ...HEROES.map((h) => loader.loadAsync(`./assets/${h.id}.glb`)),
     ...['worn', 'outfit_normal', 'outfit_orm', 'hands', 'hands_f', 'face', 'hair', 'eyes', ...HEROES.map((h) => `${h.id}_outfit`)].map(load),
   ]);
-  return HEROES.map((def, i) => new Hero(def, models[i], moves.animations, tex));
+  return HEROES.map((def, i) => new Hero(def, models[i], [...moves.animations, ...more.animations.filter((a) => a.name.startsWith('h_'))], tex));
 }

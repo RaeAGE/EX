@@ -3,27 +3,24 @@ import { updateSelectCamera, heroLight } from './world.js';
 import { traceBlades, setTrailColors } from './trail.js';
 import { controls, consume, clearPresses } from './controls.js';
 import * as THREE from 'three';
+import { save, writeSave } from './save.js';
 
 // Hero select: the three stand on the seal, side by side as the camera sees them.
-const SAVE_KEY = 'ex.hero', SPACING = 1.5;
+const SPACING = 1.5;
 const screen = document.getElementById('select'), cards = document.getElementById('cards');
 const target = new THREE.Vector3();
 let heroes, chosen = 0, onEnter, demo = null, demoTime = 0, wait = 0, tilt = 0;
 
 export const isSelecting = () => !screen.hidden;
 
-function savedHero() {
-  try { return Math.max(0, HEROES.findIndex((h) => h.id === localStorage.getItem(SAVE_KEY))); } catch { return 0; }
-}
-
 export function initSelect(list, enter) {
-  heroes = list; onEnter = enter; chosen = savedHero();
+  heroes = list; onEnter = enter; chosen = Math.max(0, HEROES.findIndex((h) => h.id === save.active));
   HEROES.forEach((def, i) => {
     const b = document.createElement('button');
     b.className = 'card';
     b.style.setProperty('--glow', `#${def.glow.toString(16).padStart(6, '0')}`);
     b.innerHTML = '<strong></strong><span></span>';
-    b.children[0].textContent = def.name; b.children[1].textContent = def.style;
+    b.children[0].textContent = def.name; b.children[1].textContent = `Level ${save.heroes[def.id].level}. ${def.style}`;
     b.addEventListener('click', () => { choose(i); b.blur(); });
     cards.append(b);
   });
@@ -55,11 +52,10 @@ export function openSelect() {
 
 function enterGame() {
   if (!isSelecting()) return;
-  try { localStorage.setItem(SAVE_KEY, HEROES[chosen].id); } catch { /* private browsing: fine, just not remembered */ }
+  save.active = HEROES[chosen].id; writeSave();
   clearPresses();
   screen.hidden = true;
   document.body.classList.remove('selecting');
-  heroes.forEach((h, i) => { h.root.visible = i === chosen; if (h.cape) h.cape.mesh.visible = i === chosen; });
   onEnter(heroes[chosen]);
 }
 

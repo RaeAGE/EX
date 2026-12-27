@@ -49,9 +49,14 @@ scene.add(heroLight);
   pmrem.dispose();
 }
 
-const focus = new THREE.Vector3(), wanted = new THREE.Vector3();
+/** The point on the floor the camera is following. */
+export const viewFocus = new THREE.Vector3();
+const focus = viewFocus, wanted = new THREE.Vector3();
 const lookAt = new THREE.Vector3(), eye = new THREE.Vector3();
-let distance = DISTANCE, shake = 0, clock = 0;
+let pull = 1;
+/** 1 is normal; larger pulls the camera back (used for the boss). */
+export function setPull(k) { wantedPull = k; }
+let wantedPull = 1, distance = DISTANCE, shake = 0, clock = 0;
 let pixelRatio = Math.min(window.devicePixelRatio, 2);
 
 export function resize() {
@@ -91,7 +96,8 @@ export function updateCamera(dt, target, velocity, snap = false) {
   wanted.y = 0.9;
   focus.lerp(wanted, snap ? 1 : 1 - Math.exp(-6 * dt));
   shake *= Math.exp(-8 * dt);
-  camera.position.copy(focus).addScaledVector(VIEW_DIR, distance);
+  pull += (wantedPull - pull) * (snap ? 1 : 1 - Math.exp(-1.6 * dt));
+  camera.position.copy(focus).addScaledVector(VIEW_DIR, distance * pull);
   camera.lookAt(focus);
   if (shake > 0.002) {
     camera.position.x += Math.sin(clock * 91) * shake;
@@ -108,5 +114,6 @@ export function updateSelectCamera(dt, target, snap = false) {
   eye.set(target.x + back * 0.7, 1.95, target.z + back * 0.7);
   if (snap) camera.position.copy(eye); else camera.position.lerp(eye, k);
   camera.lookAt(lookAt);
+  focus.set(target.x, 0.9, target.z);
   moveMoon(target.x, target.z);
 }

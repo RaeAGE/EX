@@ -1,9 +1,9 @@
 // Everything that makes each monster different. Times are seconds into the clip.
 // `wind` slows the clip until that point so the blow can be read; `end` hands control back.
-// Event kinds: lunge, arc, circle, spit, erupt. `warn` paints the floor when the attack begins.
+// Event kinds: lunge, arc, circle, spit, erupt, plus the ones in brains.js. `warn` paints the floor when the attack begins.
 export const MONSTERS = {
   hollow: {
-    name: 'The Hollow', hp: 92, radius: 0.42, height: 1.85, scale: 1, poise: 27, speed: 3.5, turn: 9, moves: 'moves', skin: 'worn',
+    name: 'The Hollow', hp: 92, radius: 0.42, height: 1.85, scale: 1, poise: 27, speed: 3.5, turn: 9, moves: 'human', skin: 'worn', entry: 'claw', xp: 9,
     clips: { idle: 'm_idle', walk: 'walk', run: 'jog', hit: 'hit', death: 'm_fall', rise: 'm_rise' }, runRate: 1.0, preferred: 1.5, sound: 'bone', orb: 0.24,
     attacks: [
       { id: 'slash', clip: 'combo', from: 0, wind: [0.16, 0.42], end: 0.62, range: [0, 2.1], cool: 0.7, weight: 3, warn: { arc: 2.1, reach: 1.85, at: 0.24 },
@@ -16,7 +16,7 @@ export const MONSTERS = {
     ],
   },
   widow: {
-    name: 'The Widow', hp: 70, radius: 0.62, height: 0.95, scale: 1.05, poise: 24, speed: 4.1, turn: 8, moves: 'widow_moves', skin: 'worn',
+    name: 'The Widow', hp: 70, radius: 0.62, height: 0.95, scale: 1.05, poise: 24, speed: 4.1, turn: 8, moves: 'widow_moves', skin: 'worn', entry: 'drop', xp: 12,
     clips: { idle: 'idle', walk: 'walk', run: 'walk', hit: 'hit', death: 'death', rise: 'threat' }, runRate: 2.1, preferred: 4.2, kite: true, sound: 'hiss', orb: 0.2,
     attacks: [
       { id: 'bite', clip: 'bite', from: 0, wind: [0.07, 0.16], end: 1.0, range: [0, 2.3], cool: 0.8, weight: 4, warn: { arc: 0.95, reach: 2.4, at: 0.2 },
@@ -26,18 +26,97 @@ export const MONSTERS = {
       { id: 'spit', clip: 'spit', from: 0, wind: [0.2, 0.4], end: 1.05, range: [3.2, 9], cool: 1.7, weight: 3, ranged: true, events: [{ at: 0.32, kind: 'spit', damage: 12 }] },
     ],
   },
-  colossus: {
-    name: 'The Crypt Colossus', boss: true, hp: 800, radius: 0.95, height: 3.0, scale: 1.65, poise: 170, speed: 1.75, turn: 2.6, moves: 'moves', skin: 'rock',
-    clips: { idle: 'm_brute', walk: 'm_stomp', run: 'm_stomp', hit: 'hit', death: 'm_crumble', rise: 'm_yell' }, runRate: 1.0, preferred: 2.3, stomp: 0.71, sound: 'stone', orb: 1,
+  archer: {
+    name: 'Crypt Archer', hp: 62, radius: 0.4, height: 1.8, scale: 1, poise: 18, speed: 3.3, turn: 9, moves: 'human', skin: 'worn', entry: 'form', xp: 13,
+    clips: { idle: 'm_idle', walk: 'walk', run: 'jog', hit: 'hit', death: 'm_collapse', rise: 'm_idle' }, extra: ['bow_loose'], deathRate: 1.7, runRate: 0.95, preferred: 6.4, kite: true, sound: 'bone', orb: 0.2,
     attacks: [
-      { id: 'backhand', clip: 'm_claw', from: 0, wind: [0.48, 0.6], end: 1.5, range: [0, 3.2], cool: 0.8, weight: 3, warn: { arc: 2.7, reach: 3.3, at: 0.6 },
-        events: [{ at: 0.5, kind: 'lunge', speed: 3 }, { at: 0.6, kind: 'arc', damage: 25, reach: 3.3, arc: 2.7, knock: 8, heavy: true }] },
-      { id: 'quake', clip: 'm_pound', from: 0, wind: [0.42, 0.5], end: 1.25, range: [0, 5], cool: 1.5, weight: 3, warn: { circle: 2.1, ahead: 1.7, at: 0.68 },
-        events: [{ at: 0.68, kind: 'circle', damage: 36, reach: 2.1, ahead: 1.7, knock: 9, heavy: true, quake: 0.3, ring: 6.8, ringDamage: 16, crack: 5.4 }] },
-      { id: 'graveburst', clip: 'm_burst', from: 0.3, wind: [0, 1], end: 2.5, range: [2.4, 12], cool: 3, weight: 4, ranged: true,
-        events: [{ at: 0.72, kind: 'erupt', count: 4, spread: 2.6, damage: 22 }, { at: 1.35, kind: 'erupt', count: 1, spread: 0, damage: 22 }, { at: 1.95, kind: 'erupt', count: 2, spread: 1.6, damage: 22, quake: 0.12 }] },
+      { id: 'aimed', clip: 'bow_draw', from: 0.35, wind: [0.9, 1], end: 1.75, range: [2.5, 11], cool: 1.3, weight: 4, ranged: true,
+        events: [{ at: 0.42, kind: 'takeAim', until: 1.12, lead: 0.12 }, { at: 1.12, kind: 'clip', clip: 'bow_loose' }, { at: 1.13, kind: 'loose', damage: 15, speed: 17 }] },
+      { id: 'fan', clip: 'bow_draw', from: 0.2, wind: [0.9, 1], end: 2.0, range: [2.5, 9], cool: 2.4, weight: 2, ranged: true,
+        events: [{ at: 0.35, kind: 'takeAim', until: 1.3, fan: [-0.3, 0, 0.3] }, { at: 1.3, kind: 'clip', clip: 'bow_loose' }, { at: 1.31, kind: 'loose', damage: 12, speed: 14, fan: [-0.3, 0, 0.3] }] },
+      { id: 'vault', clip: 'm_sneak', from: 0, wind: [0.05, 1], end: 0.4, range: [0, 2.2], cool: 0.3, weight: 5, ranged: true, events: [{ at: 0.08, kind: 'blink', reach: 5 }] },
+    ],
+  },
+  guard: {
+    name: 'Crypt Bulwark', hp: 170, radius: 0.55, height: 2.0, scale: 1.12, poise: 75, speed: 2.3, turn: 4.2, moves: 'human', skin: 'worn', entry: 'form', xp: 24, shield: 95,
+    clips: { idle: 'sh_idle', walk: 'walk', run: 'walk', hit: 'hit', death: 'm_fall', rise: 'sh_idle' }, extra: ['sh_break'], runRate: 1.5, preferred: 1.9, sound: 'crunch', orb: 0.4,
+    attacks: [
+      { id: 'bash', clip: 'sh_bash', from: 0, wind: [0.24, 0.42], end: 0.95, open: 0.45, range: [0, 2.6], cool: 0.9, weight: 3, warn: { arc: 1.5, reach: 2.1, at: 0.36 },
+        events: [{ at: 0.24, kind: 'lunge', speed: 7 }, { at: 0.36, kind: 'arc', damage: 16, reach: 2.1, arc: 1.5, knock: 8, heavy: true }] },
+      { id: 'mace', clip: 'combo', from: 0.62, wind: [1.36, 0.8], end: 2.4, open: 0.9, range: [0, 2.4], cool: 1.5, weight: 3, warn: { arc: 3, reach: 2.5, at: 1.58 },
+        events: [{ at: 1.46, kind: 'lunge', speed: 5 }, { at: 1.58, kind: 'arc', damage: 26, reach: 2.5, arc: 3, knock: 7, heavy: true, quake: 0.08 }] },
+      { id: 'rush', clip: 'jog', from: 0, wind: [0.62, 0.8], end: 1.65, open: 1.4, range: [3.5, 8], cool: 2.8, weight: 3, charge: { from: 0.62, to: 1.35, speed: 9.5, damage: 22, daze: 1.6 },
+        events: [{ at: 0.02, kind: 'takeAim', until: 0.68, width: 1.3, length: 7.5, sound: 'metal' }] },
+    ],
+  },
+  bomber: {
+    name: 'Blightbelly', hp: 48, radius: 0.48, height: 1.7, scale: 0.98, poise: 14, speed: 5.0, turn: 7, moves: 'human', skin: 'worn', entry: 'claw', xp: 10, volatile: true, linger: 0.8,
+    clips: { idle: 'm_idle', walk: 'm_scramble', run: 'm_scramble', hit: 'hit', death: 'm_drop', rise: 'm_rise' }, deathRate: 2.2, runRate: 1.35, preferred: 0.8, sound: 'splat', orb: 0.12,
+    attacks: [{ id: 'burst', clip: 'm_rage', from: 0, wind: [0.72, 0.85], end: 1.2, range: [0, 1.7], cool: 1, weight: 1, ranged: true,
+      events: [{ at: 0.01, kind: 'ring', reach: 2.5, until: 0.8 }, { at: 0.02, kind: 'sound', name: 'fuse' }, { at: 0.72, kind: 'detonate' }] }],
+  },
+  necro: {
+    name: 'The Bonecaller', hp: 135, radius: 0.48, height: 2.1, scale: 1.12, poise: 34, speed: 2.4, turn: 6, moves: 'human', skin: 'worn', entry: 'form', xp: 34, caster: true,
+    clips: { idle: 'm_float', walk: 'm_float', run: 'm_float', hit: 'hit', death: 'm_collapse', rise: 'm_float' }, extra: ['cast_shoot'], deathRate: 1.4, runRate: 1.2, preferred: 7, kite: true, sound: 'wail', orb: 0.7,
+    attacks: [
+      { id: 'raise', clip: 'cast_up', from: 0, wind: [0.5, 0.45], end: 0.95, range: [3, 14], cool: 4.2, weight: 4, ranged: true, events: [{ at: 0.02, kind: 'sound', name: 'chant' }, { at: 0.55, kind: 'raise', count: 2 }] },
+      { id: 'souls', clip: 'cast_idle', from: 0, wind: [0.4, 0.7], end: 1.5, range: [3, 12], cool: 1.8, weight: 4, ranged: true,
+        events: [{ at: 0.42, kind: 'clip', clip: 'cast_shoot' }, { at: 0.5, kind: 'loose', damage: 14, speed: 5.6, homing: 1.7, color: 0x4dffa0, sound: 'soul' }, { at: 0.78, kind: 'clip', clip: 'cast_shoot' }, { at: 0.86, kind: 'loose', damage: 14, speed: 5.6, homing: 1.7, color: 0x4dffa0, fan: [-0.5, 0.5], sound: 'soul' }] },
+      { id: 'blink', clip: 'cast_blast', from: 0, wind: [0.2, 0.7], end: 0.55, range: [0, 2.6], cool: 0.8, weight: 6, ranged: true, events: [{ at: 0.24, kind: 'blink', reach: 7 }] },
+    ],
+  },
+  hound: {
+    name: 'Gravehound', hp: 58, radius: 0.5, height: 1.0, scale: 0.78, offset: 0.1, body: [0.7], poise: 17, speed: 5.9, turn: 8, moves: 'hound', skin: 'worn', entry: 'form', xp: 11,
+    clips: { idle: 'idle', walk: 'walk', run: 'run', hit: 'idle', death: 'death', rise: 'stalk' }, runRate: 1.05, preferred: 2.5, sound: 'yelp', orb: 0.15,
+    attacks: [
+      { id: 'bite', clip: 'bite', from: 0, wind: [0.24, 0.6], end: 0.85, range: [0, 2.3], cool: 0.7, weight: 3, warn: { arc: 1.1, reach: 2.0, at: 0.36 },
+        events: [{ at: 0.24, kind: 'lunge', speed: 6 }, { at: 0.36, kind: 'arc', damage: 12, reach: 2.0, arc: 1.1, knock: 2.5 }, { at: 0.37, kind: 'sound', name: 'snap' }] },
+      { id: 'pounce', clip: 'pounce', from: 0.2, wind: [0.55, 0.75], end: 1.95, range: [2.8, 7], cool: 1.7, weight: 4, jump: { from: 0.6, to: 1.38, at: 1.4 }, warn: { circle: 1.25, at: 1.4 },
+        events: [{ at: 0.58, kind: 'sound', name: 'growl' }, { at: 1.4, kind: 'circle', damage: 17, reach: 1.25, knock: 5, heavy: true, quake: 0.04 }] },
+      { id: 'howl', clip: 'howl', from: 0.3, wind: [0.4, 1], end: 2.3, range: [4, 12], cool: 7, weight: 1, ranged: true, events: [{ at: 1.0, kind: 'howl' }] },
+    ],
+  },
+  serpent: {
+    name: 'Marrow Serpent', hp: 185, radius: 0.55, height: 1.5, scale: 1.5, offset: 1.1, body: [0.9, 1.8, 2.7], poise: 62, speed: 2.7, turn: 3.6, moves: 'serpent', skin: 'worn', entry: 'form', xp: 28,
+    clips: { idle: 'idle', walk: 'slither', run: 'slither', hit: 'hit', death: 'death', rise: 'sway' }, runRate: 1.5, preferred: 3.0, sound: 'rattle', orb: 0.5, linger: 1.6,
+    attacks: [
+      { id: 'strike', clip: 'bite', from: 0, wind: [0.4, 0.62], end: 1.2, range: [0, 4.2], cool: 1.1, weight: 4, warn: { arc: 0.62, reach: 4.1, at: 0.54 },
+        events: [{ at: 0.05, kind: 'sound', name: 'hiss' }, { at: 0.54, kind: 'arc', damage: 21, reach: 4.1, arc: 0.62, knock: 5, poison: 2.5 }, { at: 0.55, kind: 'sound', name: 'snap' }] },
+      { id: 'coil', clip: 'coil', from: 0, wind: [0.1, 1], end: 1.6, range: [0, 3], cool: 2.6, weight: 2,
+        events: [{ at: 0.05, kind: 'coil', time: 1.25 }, { at: 0.3, kind: 'ring', reach: 3.6, until: 1.15 }, { at: 1.15, kind: 'lash', reach: 5, damage: 18 }] },
+      { id: 'spit', clip: 'sway', from: 0, wind: [0.3, 0.8], end: 1.5, range: [4, 10], cool: 2.2, weight: 2, ranged: true, events: [{ at: 0.6, kind: 'spit', damage: 13 }, { at: 1.0, kind: 'spit', damage: 13 }] },
+    ],
+  },
+  drake: {
+    name: 'The Cinder Drake', mini: true, hp: 620, radius: 0.85, height: 1.6, scale: 0.98, offset: -0.2, body: [0.9, 1.7], poise: 150, speed: 2.5, turn: 3, moves: 'drake', skin: 'worn', entry: 'form', xp: 130,
+    clips: { idle: 'idle', walk: 'walk', run: 'walk', hit: 'hit', death: 'death', rise: 'idle' }, deathRate: 1.8, runRate: 1.7, preferred: 3.0, sound: 'roar', orb: 1, linger: 2,
+    attacks: [
+      { id: 'claw', clip: 'claw', from: 0, wind: [0.42, 0.6], end: 1.45, range: [0, 3.4], cool: 0.9, weight: 4, warn: { arc: 2, reach: 3.3, at: 0.62 },
+        events: [{ at: 0.45, kind: 'lunge', speed: 5 }, { at: 0.62, kind: 'arc', damage: 24, reach: 3.3, arc: 2, knock: 7, heavy: true }] },
+      { id: 'breath', clip: 'breath', from: 0, wind: [0.7, 0.8], end: 2.9, range: [2, 8], cool: 2.6, weight: 4, ranged: true, warn: { arc: 0.75, reach: 7, at: 0.95 },
+        events: Array.from({ length: 14 }, (_, i) => ({ at: 0.95 + i * 0.1, kind: 'flame', reach: 6.8, arc: 0.72, damage: 8, first: i === 0 })) },
+      { id: 'dive', clip: 'fly', from: 0, wind: [0.1, 0.6], end: 2.1, range: [3.5, 11], cool: 3.2, weight: 3, jump: { from: 0.1, to: 1.2, at: 1.22, lift: 3.4 }, warn: { circle: 2.6, at: 1.22 },
+        events: [{ at: 0.1, kind: 'sound', name: 'wings' }, { at: 0.7, kind: 'sound', name: 'wings' }, { at: 1.22, kind: 'clip', clip: 'idle' }, { at: 1.22, kind: 'land', reach: 2.6, damage: 28 }] },
+    ],
+  },
+  colossus: {
+    name: 'The Crypt Colossus', boss: true, hp: 3000, radius: 0.95, height: 3.0, scale: 1.75, poise: 260, speed: 2.05, turn: 3, moves: 'human', skin: 'rock', entry: 'quake', xp: 420,
+    clips: { idle: 'm_brute', walk: 'm_stomp', run: 'm_stomp', hit: 'hit', death: 'm_crumble', rise: 'm_yell' }, extra: ['m_dizzy'], runRate: 1.0, preferred: 2.3, stomp: 0.71, sound: 'stone', orb: 1,
+    phases: [0.68, 0.34],
+    awaken: { id: 'awaken', clip: 'm_yell', from: 0.5, wind: [0, 1], end: 2.6, range: [0, 99], cool: 0.4, weight: 0, events: [{ at: 1.35, kind: 'summon' }] },
+    attacks: [
+      { id: 'backhand', clip: 'm_claw', from: 0, wind: [0.48, 0.66], end: 1.4, range: [0, 3.4], cool: 0.6, weight: 4, chain: { to: 'quake', phase: 1, reach: 4.5, odds: 0.55 }, warn: { arc: 2.7, reach: 3.5, at: 0.6 },
+        events: [{ at: 0.5, kind: 'lunge', speed: 4.5 }, { at: 0.6, kind: 'arc', damage: 28, reach: 3.5, arc: 2.7, knock: 8, heavy: true }] },
+      { id: 'quake', clip: 'm_pound', from: 0, wind: [0.42, 0.55], end: 1.25, range: [0, 5], cool: 1.2, weight: 3, chain: { to: 'backhand', phase: 2, reach: 3.2, odds: 0.5 }, warn: { circle: 2.2, ahead: 1.7, at: 0.68 },
+        events: [{ at: 0.68, kind: 'circle', damage: 38, reach: 2.2, ahead: 1.7, knock: 9, heavy: true, quake: 0.3, ring: 8.5, ringDamage: 18, crack: 5.4 }] },
+      { id: 'charge', clip: 'm_stomp', from: 0, wind: [0.8, 0.85], end: 2.35, range: [4, 14], cool: 1.6, weight: 4, ranged: true, charge: { from: 0.8, to: 2.1, speed: 11.5, damage: 40, daze: 2.8 },
+        events: [{ at: 0.04, kind: 'takeAim', until: 0.8, width: 2.3, length: 14, sound: 'growl' }] },
+      { id: 'graveburst', clip: 'm_burst', from: 0.3, wind: [0, 1], end: 2.5, range: [2.4, 14], cool: 2.2, weight: 3, ranged: true,
+        events: [{ at: 0.72, kind: 'erupt', count: 4, spread: 2.6, damage: 24 }, { at: 1.35, kind: 'erupt', count: 2, spread: 1.4, damage: 24 }, { at: 1.95, kind: 'erupt', count: 3, spread: 1.8, damage: 24, quake: 0.12 }] },
+      { id: 'wheel', clip: 'm_burst', from: 0.3, wind: [0, 1], end: 2.3, range: [0, 14], cool: 2.4, weight: 4, phase: 1, ranged: true,
+        events: [{ at: 0.6, kind: 'spokes', arms: 4, steps: 5, damage: 26, toward: true, curl: 0.09 }] },
     ],
   },
 };
 /** How many of each can be on the field at once. */
-export const POOL = { hollow: 5, widow: 3, colossus: 1 };
+export const POOL = { hollow: 6, widow: 3, archer: 3, guard: 2, bomber: 4, necro: 1, hound: 4, serpent: 2, drake: 1, colossus: 1 };

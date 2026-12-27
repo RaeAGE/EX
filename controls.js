@@ -7,7 +7,7 @@ export const controls = {
 };
 
 const BUFFER = 0.24;           // seconds a tap is remembered, so early presses still count
-const queued = { attack: 0, dodge: 0, jump: 0, interact: 0 };
+const queued = { attack: 0, dodge: 0, jump: 0, interact: 0, flask: 0, back: 0 };
 const keys = new Set();
 const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
 const padPrev = [];
@@ -77,7 +77,9 @@ export function initControls(canvas) {
     if (e.code === 'Space') press('jump');
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') press('dodge');
     if (e.code === 'KeyJ') press('attack');
-    if (e.code === 'KeyE') press('interact');
+    if (e.code === 'KeyE' || e.code === 'Enter') press('interact');
+    if (e.code === 'KeyQ') press('flask');
+    if (e.code === 'Escape') press('back');
     if (e.code === 'KeyF' && document.fullscreenEnabled) {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
     }
@@ -121,10 +123,11 @@ export function initControls(canvas) {
   bindButton('btn-dodge', () => press('dodge'));
   bindButton('btn-jump', () => press('jump'));
   bindButton('btn-interact', () => press('interact'));
+  bindButton('btn-flask', () => press('flask'));
   bindButton('btn-block', () => { touchBlock = true; }, () => { touchBlock = false; });
 
   // Safari: no scroll, pinch, long-press menu, or double-tap zoom.
-  const stop = (e) => e.preventDefault();
+  const stop = (e) => { if (!(e.target.closest && e.target.closest('.scroll'))) e.preventDefault(); };
   document.addEventListener('contextmenu', stop);
   document.addEventListener('touchmove', stop, { passive: false });
   document.addEventListener('gesturestart', stop);
@@ -137,7 +140,8 @@ function readGamepad() {
   let pad = null;
   for (let i = 0; i < pads.length && !pad; i++) if (pads[i] && pads[i].mapping === 'standard') pad = pads[i];
   if (!pad) return null;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
+    if (!pad.buttons[i]) continue;
     const now = pad.buttons[i].pressed;
     if (now && !padPrev[i]) {
       setMode('gamepad');
@@ -145,6 +149,8 @@ function readGamepad() {
       else if (i === 1 || i === 5) press('dodge');
       else if (i === 0) press('jump');
       else if (i === 3) press('interact');
+      else if (i === 10 || i === 11) press('flask');
+      else if (i === 8 || i === 9) press('back');
     }
     padPrev[i] = now;
   }
